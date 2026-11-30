@@ -1,0 +1,19 @@
+import { getContext } from "@/lib/db";
+import { buildChangeOrderPdf } from "@/lib/pdf";
+import { coNo, ticketNo } from "@/lib/format";
+
+export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const { session, repo } = await getContext();
+  const t = await repo.getTicket(id);
+  if (!t) return new Response("Not found", { status: 404 });
+  const bytes = await buildChangeOrderPdf(t, session.company);
+  const name = `${coNo(t.co_number) || ticketNo(t.number)} ${t.title}`.replace(/[^\w\- ]+/g, "").slice(0, 80).trim();
+  return new Response(Buffer.from(bytes), {
+    headers: {
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `inline; filename="${name}.pdf"`,
+      "Cache-Control": "private, no-store",
+    },
+  });
+}
