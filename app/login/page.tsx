@@ -5,7 +5,8 @@ import { isDemo } from "@/lib/db";
 
 export const metadata = { title: "Sign in" };
 
-export default function LoginPage() {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   if (isDemo()) redirect("/board");
-  return <AuthCard title="Sign in"><LoginForm /></AuthCard>;
+  const { error } = await searchParams;
+  return <AuthCard title="Sign in"><LoginForm linkError={error === "link"} /></AuthCard>;
 }
