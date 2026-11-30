@@ -10,7 +10,7 @@ export default async function SettingsPage() {
   const { session, repo } = await getContext();
   const c = await repo.getCompany();
   const admin = isAdmin(session);
-  const checks = session.role === "owner" ? await runSetupChecks(session.company.id) : [];
+  const checks = session.role === "owner" && session.access !== "preview" ? await runSetupChecks(session.company.id) : [];
   return (
     <div className="mx-auto max-w-3xl">
       <h1 className="h1 mb-4">Settings</h1>

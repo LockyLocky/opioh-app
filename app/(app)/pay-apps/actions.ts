@@ -1,6 +1,6 @@
 "use server";
 
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getContext, isAdmin } from "@/lib/db";
 import { blankContract, createPayApp, deletePayApp, getPayApp, saveContract, savePayAppEntries, saveSchedule, submitPayApp } from "@/lib/payapps-store";
@@ -58,6 +58,7 @@ export async function saveScheduleAction(_: FormState, f: FormData): Promise<For
   try {
     await saveSchedule(repo, projectId, rows);
   } catch (e) {
+    unstable_rethrow(e); // the sample company redirects to the subscribe page
     return { error: e instanceof Error ? e.message : "Couldn't save." };
   }
   refresh(projectId);
@@ -71,6 +72,7 @@ export async function startPayApp(_: FormState, f: FormData): Promise<FormState>
   try {
     id = await createPayApp(repo, projectId, { today: today(), final: f.get("final") === "1" });
   } catch (e) {
+    unstable_rethrow(e); // the sample company redirects to the subscribe page
     return { error: e instanceof Error ? e.message : "Couldn't start the pay application." };
   }
   refresh(projectId);
@@ -105,6 +107,7 @@ export async function savePayApp(_: FormState, f: FormData): Promise<FormState> 
     const { lines, ...header } = payload;
     await savePayAppEntries(repo, id, header, lines);
   } catch (e) {
+    unstable_rethrow(e); // the sample company redirects to the subscribe page
     return { error: e instanceof Error ? e.message : "Couldn't save." };
   }
   refresh(p.app.project_id, id);

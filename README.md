@@ -161,6 +161,35 @@ Do this once, after steps 1 to 4. About 10 minutes.
    and fill in **GC replies go to** with your office email so GCs' replies come to you. In **Price book**, fill in
    **Your cost $/hr** for each labor class so job cost has real numbers.
 
+### 6. Subscriptions (Stripe)
+
+New sign-ups look around a sample company (Sierra Peak Electric) and can't change anything. Once they pay
+through Stripe, they get their own blank company and a **Getting started** checklist. Until the Stripe
+values below are in Vercel there's no paywall, so deploying this changes nothing by itself.
+
+1. **Stripe → Product catalog → Add product.** Name it `Opioh`, add a **Recurring** monthly price (the amount
+   you want to charge). Save, open the price, and copy its ID (starts with `price_`).
+2. **Stripe → Developers → API keys.** Copy the **Secret key** (starts with `sk_`). Like the Supabase service key,
+   only paste it into Vercel.
+3. **Stripe → Developers → Webhooks → Add endpoint.** URL `https://app.opioh.com/api/stripe/webhook`. Events:
+   `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`,
+   `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`. Save, then
+   reveal and copy the **Signing secret** (starts with `whsec_`).
+4. **Stripe → Settings → Billing → Customer portal.** Turn on: update payment method, view invoices, cancel
+   subscription. Save (the "Manage billing" button needs this).
+5. **Vercel → Settings → Environment Variables (Production):** `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`,
+   `STRIPE_WEBHOOK_SECRET`. Then **Deployments → ⋯ → Redeploy**.
+6. **Supabase → SQL Editor:** paste and run
+   [`supabase/migrations/0004_billing.sql`](supabase/migrations/0004_billing.sql). Companies that already exist
+   get free ("complimentary") access, so nobody is locked out. From then on the database itself refuses changes
+   from a company without a live subscription.
+
+To try it without real money, use Stripe's **test mode** keys and price, and pay with card `4242 4242 4242 4242`
+(any future date, any CVC). Switch to the live keys and live price when you're ready.
+
+To give a pilot customer free access, run this in the SQL Editor with their company name:
+`update public.companies set billing_status = 'comp' where name = 'Their Company';`
+
 ### Optional: load sample data into Supabase
 
 To show a prospect realistic data on the real site, copy `.env.example` to `.env.local`, fill in the
@@ -188,7 +217,14 @@ pay applications, budgets and lien waivers. It never touches other companies. Ru
   and writes prices with the service key after its own role check, always filtered by `company_id`, and
   prices a foreman's ticket from the price book (`applyPriceBook` in `lib/pricing.ts`). A new non-price
   column on those tables needs a grant in a migration and an entry in the column lists in `supabase.ts`.
-- Pure, tested logic: `lib/reminders.ts`, `lib/export.ts`, `lib/payapp.ts`, `lib/jobcost.ts`, `lib/lien.ts`.
+- Pure, tested logic: `lib/reminders.ts`, `lib/export.ts`, `lib/payapp.ts`, `lib/jobcost.ts`, `lib/lien.ts`,
+  `lib/billing.ts`, `lib/stripe.ts`, `lib/onboarding.ts`.
+- Subscriptions: `getContext()` picks access from `companies.billing_status` (`lib/billing.ts`). Never paid →
+  the in-memory sample company behind `readOnlyRepo` (`lib/db/readonly.ts`); subscription ended → their own data
+  behind `readOnlyRepo`. Every Repo write must be listed in `REPO_WRITES` (a test enforces it); side effects that
+  aren't Repo writes (like emails) call `repo.assertWritable()` first. `0004_billing.sql` adds restrictive RLS so
+  the database refuses writes too. Billing columns are read and written only with the service key. Stripe calls
+  are plain `fetch` in `lib/stripe.ts`; the webhook is `app/api/stripe/webhook/route.ts`.
 - `lib/lien-forms.ts` holds the statutory waiver text. Don't edit it unless the Legislature amends NRS 108.2457.
 - The follow-up job is `app/api/cron/reminders/route.ts`, called by Vercel Cron with `CRON_SECRET`. The service
   key is only used to add team members (after an admin check) and by the seed script.

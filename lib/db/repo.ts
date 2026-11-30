@@ -28,6 +28,11 @@ export type Row = { id: string } & Record<string, unknown>;
 // and an in-memory demo. Every call is already limited to the signed-in
 // person's company.
 export interface Repo {
+  // Throws (redirects to the subscribe page) when this company can't change
+  // data right now: the sample company, or a lapsed subscription. Call it before
+  // side effects that don't go through a write below, like sending an email.
+  assertWritable(): void;
+
   getCompany(): Promise<Company>;
   updateCompany(patch: Partial<Omit<Company, "id">>): Promise<void>;
 

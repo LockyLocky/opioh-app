@@ -4,6 +4,8 @@ const TABS = [
   { href: "/settings", label: "Company & markups" },
   { href: "/settings/rates", label: "Price book" },
   { href: "/settings/team", label: "Team" },
+  { href: "/subscribe", label: "Subscription" },
+  { href: "/start", label: "Getting started" },
 ];
 
 export function SettingsTabs({ current }: { current: string }) {
