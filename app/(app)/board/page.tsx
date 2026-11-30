@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getContext } from "@/lib/db";
+import { getContext, isAdmin } from "@/lib/db";
 import { coNo, daysSince, money, moneyShort, nowMs, ticketNo } from "@/lib/format";
 import { STAGE_HELP, STAGE_LABEL, STALE_DAYS, stageEnteredAt } from "@/lib/stages";
 import type { Status, TicketSummary } from "@/lib/types";
@@ -12,7 +12,8 @@ const TOP: Record<Status, string> = {
 };
 
 export default async function BoardPage() {
-  const { repo } = await getContext();
+  const { repo, session } = await getContext();
+  const admin = isAdmin(session); // foremen never see dollar amounts
   const tickets = await repo.listTickets();
   const now = nowMs();
   const by = (s: Status) =>
@@ -40,9 +41,9 @@ export default async function BoardPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label="Signed, not billed yet" value={money(sum(unbilled))} sub={`${unbilled.length} ticket${unbilled.length === 1 ? "" : "s"}`} strong />
-        <Kpi label="Waiting on GC approval" value={money(sum(by("submitted")))} sub={`avg ${avgDays(by("submitted"))} days waiting`} />
-        <Kpi label="Billed, last 30 days" value={money(sum(billed30))} sub={`${billed30.length} change order${billed30.length === 1 ? "" : "s"}`} />
+        <Kpi label="Signed, not billed yet" value={admin ? money(sum(unbilled)) : count(unbilled.length, "ticket")} sub={admin ? count(unbilled.length, "ticket") : "signed by the GC"} strong />
+        <Kpi label="Waiting on GC approval" value={admin ? money(sum(by("submitted"))) : count(by("submitted").length, "ticket")} sub={`avg ${avgDays(by("submitted"))} days waiting`} />
+        <Kpi label="Billed, last 30 days" value={admin ? money(sum(billed30)) : count(billed30.length, "change order")} sub={admin ? count(billed30.length, "change order") : "done and billed"} />
         <Kpi label="Signature to billing" value={avgCycle === null ? "n/a" : `${avgCycle} days`} sub="average, last 90 days" />
       </div>
 
@@ -65,7 +66,7 @@ export default async function BoardPage() {
               <div className="border-b border-line px-4 py-3">
                 <div className="flex items-baseline justify-between">
                   <h2 className="font-bold">{STAGE_LABEL[s]}{s === "billed" && <span className="font-normal text-muted"> (30 days)</span>}</h2>
-                  <span className="text-lg font-bold tabular-nums">{money(sum(list))}</span>
+                  {admin && <span className="text-lg font-bold tabular-nums">{money(sum(list))}</span>}
                 </div>
                 <p className="text-xs text-muted">
                   {list.length} {list.length === 1 ? "ticket" : "tickets"}
@@ -75,7 +76,7 @@ export default async function BoardPage() {
               </div>
               <div className="flex flex-col gap-2 p-3">
                 {list.length === 0 && <p className="px-1 py-4 text-center text-sm text-muted">Nothing here</p>}
-                {list.map((t) => <BoardCard key={t.id} t={t} now={now} />)}
+                {list.map((t) => <BoardCard key={t.id} t={t} now={now} admin={admin} />)}
               </div>
             </section>
           );
@@ -95,7 +96,9 @@ function Kpi({ label, value, sub, strong }: { label: string; value: string; sub:
   );
 }
 
-function BoardCard({ t, now }: { t: TicketSummary; now: number }) {
+const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+function BoardCard({ t, now, admin }: { t: TicketSummary; now: number; admin: boolean }) {
   const days = daysSince(stageEnteredAt(t), now);
   const limit = STALE_DAYS[t.status];
   const stale = limit !== undefined && days >= limit;
@@ -103,13 +106,13 @@ function BoardCard({ t, now }: { t: TicketSummary; now: number }) {
     <Link href={`/tickets/${t.id}`} className="block rounded-lg border border-line bg-white p-3 hover:border-brand/50 hover:shadow-sm">
       <div className="flex items-start justify-between gap-2">
         <p className="text-sm font-semibold leading-snug">{t.title}</p>
-        <p className="shrink-0 text-sm font-bold tabular-nums">{moneyShort(t.total)}</p>
+        {admin && <p className="shrink-0 text-sm font-bold tabular-nums">{moneyShort(t.total)}</p>}
       </div>
       <p className="mt-1 truncate text-xs text-muted">{t.project_name} · {t.gc_name}</p>
       <div className="mt-2 flex items-center justify-between text-xs">
         <span className="text-muted">{coNo(t.co_number) || ticketNo(t.number)}</span>
         <span className="flex items-center gap-2">
-          {t.needs_pricing && <span className="badge bg-warn-soft text-warn">Needs price</span>}
+          {admin && t.needs_pricing && <span className="badge bg-warn-soft text-warn">Needs price</span>}
           <span className={stale ? "badge bg-bad-soft text-bad" : "text-muted"}>{days === 0 ? "today" : `${days} day${days === 1 ? "" : "s"}`}</span>
         </span>
       </div>

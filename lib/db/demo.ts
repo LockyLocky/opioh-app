@@ -2,7 +2,8 @@ import { buildSeedData } from "../seed-data.ts";
 import { priceTicket } from "../pricing.ts";
 import { statusTimestamps } from "./status.ts";
 import { DEMO_SIGNATURE } from "../demo-signature.ts";
-import type { CatalogItem, Repo } from "./repo.ts";
+import { TABLES, type CatalogItem, type Repo, type Row, type TableName, type Where } from "./repo.ts";
+import { buildAddonSeed, resolveAddonSeed } from "../seed-addons.ts";
 import type { CatalogKind, Company, Member, Photo, Project, SessionInfo, Ticket, TicketInput } from "../types.ts";
 
 // In-memory demo store. Lives as long as the server process does, so on
@@ -15,6 +16,8 @@ type Store = {
   projects: Project[];
   tickets: StoredTicket[];
   members: Member[];
+  tables: Record<TableName, Row[]>;
+  files: Map<string, { bytes: Uint8Array; type: string }>;
 };
 
 const g = globalThis as unknown as { __opiohDemo?: Store };
@@ -48,11 +51,24 @@ function build(): Store {
     return {
       ...t, ...lines, ...markups, id: id(), project_id: ref(t.project_id)!,
       total: p.total, needs_pricing: p.needsPricing,
-      gc_signature: t.gc_signer_name ? DEMO_SIGNATURE : null, photos: [],
+      gc_signature: t.gc_signer_name ? DEMO_SIGNATURE : null, photos: [], reminders_paused: false,
+      // The two oldest billed change orders already went to QuickBooks.
+      exported_at: t.status === "billed" ? t.billed_at : null,
     };
   });
+  // Add-on tables (reminders, daily reports, pay apps...). Seed rows point at
+  // tickets, projects and each other with "@kind:index" references.
+  const tables = Object.fromEntries(TABLES.map((t) => [t, [] as Row[]])) as Record<TableName, Row[]>;
+  const baseIds: Record<string, string[]> = {
+    t: tickets.map((t) => t.id), p: projects.map((p) => p.id), l: labor.map((l) => l.id),
+  };
+  resolveAddonSeed(buildAddonSeed(s), baseIds, (table, rows) => {
+    const withIds = rows.map((r) => ({ ...r, id: id() }) as Row);
+    tables[table].push(...withIds);
+    return withIds.map((r) => r.id);
+  });
   return {
-    company, catalog: { labor, material, equipment }, projects, tickets,
+    company, catalog: { labor, material, equipment }, projects, tickets, tables, files: new Map(),
     members: [
       { user_id: DEMO_USER.userId, email: DEMO_USER.email, full_name: DEMO_USER.fullName, role: "owner" },
       { user_id: id(), email: "luis@example.com", full_name: "Luis Moreno", role: "foreman" },
@@ -61,6 +77,8 @@ function build(): Store {
     ],
   };
 }
+
+const matches = (r: Row, where: Where) => Object.entries(where).every(([k, v]) => (r[k] ?? null) === v);
 
 function store(): Store {
   if (!g.__opiohDemo) g.__opiohDemo = build();
@@ -131,7 +149,7 @@ export function createDemoRepo(): Repo {
       const number = Math.max(1000, ...s.tickets.map((t) => t.number)) + 1;
       const t: StoredTicket = {
         ...input, ...markupsOf(s.company), id: id(), number, co_number: null, status: "draft",
-        total: 0, needs_pricing: false, created_at: new Date().toISOString(), created_by_name: DEMO_USER.fullName,
+        total: 0, needs_pricing: false, created_at: new Date().toISOString(), created_by_name: DEMO_USER.fullName, reminders_paused: false, exported_at: null,
         signed_at: null, submitted_at: null, approved_at: null, billed_at: null,
         gc_signer_name: null, gc_signature: null, photos: [],
       };
@@ -182,6 +200,57 @@ export function createDemoRepo(): Repo {
     async updateMemberRole(uid, role) {
       const m = s.members.find((x) => x.user_id === uid);
       if (m) m.role = role;
+    },
+
+    async setRemindersPaused(tid, paused) { find(tid).reminders_paused = paused; },
+    async setExported(ids, at) { for (const t of s.tickets) if (ids.includes(t.id)) t.exported_at = at; },
+
+    async putFile(folder, bytes, type) {
+      const path = `demo/${folder}/${id()}`;
+      s.files.set(path, { bytes, type });
+      return path;
+    },
+    async fileUrls(paths) {
+      return paths.map((p) => {
+        const f = s.files.get(p);
+        return f ? `data:${f.type};base64,${Buffer.from(f.bytes).toString("base64")}` : "";
+      });
+    },
+    async readFile(path) { return s.files.get(path)?.bytes ?? null; },
+    async removeFiles(paths) { for (const p of paths) s.files.delete(p); },
+
+    async list<T extends Row>(table: TableName, where: Where = {}, orderBy?: string) {
+      const rows = s.tables[table].filter((r) => matches(r, where)).map((r) => ({ ...r }) as T);
+      if (orderBy) {
+        const k = orderBy.replace(/^-/, ""), dir = orderBy.startsWith("-") ? -1 : 1;
+        rows.sort((a, b) => {
+          const x = a[k] as string | number | null, y = b[k] as string | number | null;
+          if (x === y) return 0;
+          if (x === null || x === undefined) return 1;
+          if (y === null || y === undefined) return -1;
+          return (x < y ? -1 : 1) * dir;
+        });
+      }
+      return rows;
+    },
+    async get<T extends Row>(table: TableName, rid: string) {
+      const r = s.tables[table].find((x) => x.id === rid);
+      return r ? ({ ...r } as T) : null;
+    },
+    async insert(table, rows) {
+      const withIds = rows.map((r) => ({ ...r, id: id() }) as Row);
+      s.tables[table].push(...withIds);
+      return withIds.map((r) => r.id);
+    },
+    async update(table, rid, patch) {
+      const r = s.tables[table].find((x) => x.id === rid);
+      if (r) Object.assign(r, patch, { id: rid });
+    },
+    async remove(table, rid) {
+      s.tables[table] = s.tables[table].filter((x) => x.id !== rid);
+    },
+    async removeWhere(table, where) {
+      s.tables[table] = s.tables[table].filter((x) => !matches(x, where));
     },
   };
 }

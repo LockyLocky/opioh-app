@@ -40,6 +40,25 @@ export default async function SettingsPage() {
               <Field name="material_tax_pct" label="Sales tax on materials %" value={c.material_tax_pct} num />
             </div>
           </section>
+          <section className="card space-y-4 p-4 sm:p-5">
+            <div>
+              <h2 className="font-bold">GC follow-up reminders</h2>
+              <p className="text-sm text-muted">
+                When a change order has been sent and the GC hasn&apos;t approved it, Opioh emails the GC contact a polite follow-up with the
+                change order attached. Emails go out weekday mornings, and replies come back to you.
+              </p>
+            </div>
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <input type="checkbox" name="reminders_enabled" defaultChecked={c.reminders_enabled} className="h-5 w-5 accent-brand" />
+              Send automatic follow-ups
+            </label>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+              <Field name="reminder_first_days" label="First one after (days)" value={c.reminder_first_days} num />
+              <Field name="reminder_repeat_days" label="Then every (days)" value={c.reminder_repeat_days} num />
+              <Field name="reminder_max" label="Stop after (emails)" value={c.reminder_max} num />
+            </div>
+            <Field name="reminder_reply_to" label="GC replies go to (blank = owner's email)" value={c.reminder_reply_to} />
+          </section>
           <section className="card space-y-2 p-4 sm:p-5">
             <label className="font-bold" htmlFor="co_terms">Change order terms</label>
             <p className="text-sm text-muted">Printed at the bottom of each change order.</p>

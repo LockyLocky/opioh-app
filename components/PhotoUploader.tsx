@@ -20,8 +20,11 @@ async function shrink(file: File): Promise<File> {
   }
 }
 
-export function PhotoUploader({ ticketId }: { ticketId: string }) {
-  const [state, action, pending] = useActionState(uploadPhoto, {});
+type Upload = (s: { error?: string }, f: FormData) => Promise<{ error?: string }>;
+
+// ticketId is the id sent with the photo; pass another action to attach photos to something else.
+export function PhotoUploader({ ticketId, upload = uploadPhoto }: { ticketId: string; upload?: Upload }) {
+  const [state, action, pending] = useActionState(upload, {});
   const [busy, setBusy] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const captionRef = useRef<HTMLInputElement>(null);

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getContext, isDemo } from "@/lib/db";
+import { getContext, isAdmin, isDemo } from "@/lib/db";
 import { Logo } from "@/components/Logo";
 import { BottomNav, TopNav } from "@/components/Nav";
 import { signOut } from "@/app/auth/actions";
@@ -20,7 +20,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <Logo />
             <span className="hidden truncate border-l border-line pl-3 text-sm text-muted sm:inline">{session.company.name}</span>
           </Link>
-          <TopNav />
+          <TopNav admin={isAdmin(session)} />
           <div className="flex items-center gap-3 text-sm">
             <span className="hidden text-muted lg:inline">{session.fullName}</span>
             {!demo && (

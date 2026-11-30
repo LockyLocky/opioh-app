@@ -16,6 +16,17 @@ export type Company = {
   equipment_markup_pct: number;
   material_tax_pct: number;
   co_terms: string;
+  // GC follow-up reminders
+  reminders_enabled: boolean;
+  reminder_first_days: number; // days after the change order is sent
+  reminder_repeat_days: number; // days between follow-ups
+  reminder_max: number; // stop after this many
+  reminder_reply_to: string; // replies go here; blank = the owner's email
+  // Accounting export
+  acct_ar_account: string;
+  acct_income_account: string;
+  acct_item_name: string;
+  acct_terms_days: number;
 };
 
 export type LaborRate = {
@@ -24,6 +35,7 @@ export type LaborRate = {
   reg_rate: number;
   ot_rate: number;
   dt_rate: number;
+  cost_rate: number; // what an hour costs you (wages + burden), for job cost
   active: boolean;
 };
 
@@ -120,6 +132,8 @@ export type TicketSummary = {
   approved_at: string | null;
   billed_at: string | null;
   created_by_name: string;
+  reminders_paused: boolean;
+  exported_at: string | null; // sent to accounting
 };
 
 export type Photo = { id: string; url: string; caption: string };
@@ -142,3 +156,44 @@ export type SessionInfo = {
   role: Role;
   company: Company;
 };
+
+// One follow-up email to the GC about a change order waiting on approval.
+export type ReminderLog = {
+  id: string;
+  ticket_id: string;
+  sent_at: string;
+  to_email: string;
+  kind: "auto" | "manual";
+  status: "sent" | "failed";
+  detail: string;
+};
+
+// ---------- Daily reports ----------
+
+export type DailyReport = {
+  id: string;
+  project_id: string;
+  report_date: string; // YYYY-MM-DD
+  weather: string;
+  temp_high: number | null;
+  temp_low: number | null;
+  work_performed: string;
+  delays: string;
+  delay_hours: number;
+  deliveries: string;
+  visitors: string; // inspections, visitors, meetings
+  safety: string;
+  created_by_name: string;
+  created_at: string;
+};
+
+export type CrewLine = {
+  labor_rate_id: string | null;
+  classification: string;
+  workers: number;
+  hours: number; // regular hours per worker
+  ot_hours: number; // overtime hours per worker
+  names: string;
+};
+
+export type DailyReportInput = Omit<DailyReport, "id" | "created_by_name" | "created_at"> & { crew: CrewLine[] };

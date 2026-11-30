@@ -12,6 +12,7 @@ const COLS: Record<CatalogKind, ColDef[]> = {
     { name: "reg_rate", label: "Regular $/hr", width: "flex-1 min-w-[5.5rem]", num: true },
     { name: "ot_rate", label: "Overtime $/hr", width: "flex-1 min-w-[5.5rem]", num: true },
     { name: "dt_rate", label: "Double time $/hr", width: "flex-1 min-w-[5.5rem]", num: true },
+    { name: "cost_rate", label: "Your cost $/hr", width: "flex-1 min-w-[5.5rem]", num: true },
   ],
   material: [
     { name: "name", label: "Material", width: "flex-[3] min-w-[12rem]" },
@@ -26,7 +27,7 @@ const COLS: Record<CatalogKind, ColDef[]> = {
 };
 
 const TITLES: Record<CatalogKind, [string, string]> = {
-  labor: ["Labor rates", "Your billing rate per hour for each classification (burdened, before markup)."],
+  labor: ["Labor rates", "Your billing rate per hour for each classification (burdened, before markup). \"Your cost\" is what an hour actually costs you in wages and burden; it's used for job cost and never shown to GCs."],
   material: ["Materials", "Your cost per unit. Foremen pick from this list; markup and tax are added on the change order."],
   equipment: ["Equipment", "Rental or owned-equipment rates."],
 };

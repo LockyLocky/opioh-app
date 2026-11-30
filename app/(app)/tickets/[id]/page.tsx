@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getContext, isAdmin } from "@/lib/db";
-import { deletePhoto, deleteTicket, setTicketStatus } from "../actions";
+import { deletePhoto, deleteTicket, sendReminderNow, setRemindersPaused, setTicketStatus } from "../actions";
+import { ActionForm } from "@/components/ActionForm";
+import { planReminder } from "@/lib/reminders";
 import { StatusBadge } from "@/components/StatusBadge";
 import { PhotoUploader } from "@/components/PhotoUploader";
 import { coNo, daysSince, money, num, shortDate, ticketNo } from "@/lib/format";
 import { equipmentLineTotal, laborLineTotal, materialLineTotal, priceTicket } from "@/lib/pricing";
 import { NEXT_STEP, PREV_STATUS, STAGE_LABEL } from "@/lib/stages";
-import type { Status, Ticket } from "@/lib/types";
+import type { Company, ReminderLog, Status, Ticket } from "@/lib/types";
 
 export const metadata = { title: "Ticket" };
 
@@ -22,6 +24,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
   const next = NEXT_STEP[t.status];
   const prev = PREV_STATUS[t.status];
   const canEdit = t.status === "draft" || (admin && (t.status === "signed" || t.status === "submitted"));
+  const reminders = admin ? await repo.list<ReminderLog>("ticket_reminders", { ticket_id: t.id }, "sent_at") : [];
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
@@ -61,7 +64,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
             </form>
           </>
         )}
-        {t.status !== "draft" && (
+        {admin && t.status !== "draft" && (
           <a href={`/tickets/${t.id}/pdf`} target="_blank" className="btn-secondary">Change order PDF</a>
         )}
         {admin && (t.status === "signed" || t.status === "submitted") && t.project.gc_contact_email && <EmailLink t={t} total={price.total} />}
@@ -140,6 +143,8 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
               <p className="text-sm text-muted">Not signed yet.</p>
             )}
           </div>
+
+          {admin && (t.status === "submitted" || reminders.length > 0) && <FollowUps t={t} reminders={reminders} company={session.company} />}
 
           <div className="card p-4 sm:p-5">
             <h2 className="mb-3 font-bold">History</h2>
@@ -250,6 +255,49 @@ function Timeline({ t }: { t: Ticket }) {
         );
       })}
     </ol>
+  );
+}
+
+function FollowUps({ t, reminders, company }: { t: Ticket; reminders: ReminderLog[]; company: Company }) {
+  const plan = planReminder(t, reminders, company);
+  return (
+    <div className="card p-4 sm:p-5">
+      <h2 className="mb-1 font-bold">GC follow-ups</h2>
+      {t.status === "submitted" && (
+        <p className="mb-3 text-sm text-muted">
+          {plan.due ? "A follow-up goes out with the next morning run." : plan.nextAt ? <>Next automatic follow-up: <b className="text-ink">{shortDate(plan.nextAt)}</b></> : plan.why}
+        </p>
+      )}
+      {reminders.length > 0 && (
+        <ul className="mb-3 space-y-1.5 text-sm">
+          {reminders.map((r) => (
+            <li key={r.id} className="flex gap-2">
+              <span className={r.status === "sent" ? "text-brand" : "text-bad"}>{r.status === "sent" ? "✓" : "✕"}</span>
+              <span>
+                {shortDate(r.sent_at)} · {r.kind === "auto" ? "Automatic" : "Sent by hand"} to {r.to_email}
+                {r.detail && <span className="block text-xs text-muted">{r.detail}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {t.status === "submitted" && (
+        <>
+          {t.project.gc_contact_email ? (
+            <ActionForm action={sendReminderNow} submitLabel="Email a follow-up now" className="space-y-2">
+              <input type="hidden" name="id" value={t.id} />
+            </ActionForm>
+          ) : (
+            <p className="text-sm text-warn">Add the GC contact&apos;s email on the project to send follow-ups.</p>
+          )}
+          <form action={setRemindersPaused} className="mt-3">
+            <input type="hidden" name="id" value={t.id} />
+            <input type="hidden" name="paused" value={t.reminders_paused ? "0" : "1"} />
+            <button className="text-sm text-muted underline hover:text-ink">{t.reminders_paused ? "Turn automatic follow-ups back on" : "Pause automatic follow-ups for this one"}</button>
+          </form>
+        </>
+      )}
+    </div>
   );
 }
 

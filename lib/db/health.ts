@@ -24,5 +24,11 @@ export async function runSetupChecks(companyId: string): Promise<Check[]> {
       ? { name: "Adding team members", ok: false, detail: `The service key in Vercel was rejected (${error.message}). Paste the service_role key again.` }
       : { name: "Adding team members", ok: true, detail: "Service key works." });
   }
+  out.push(process.env.RESEND_API_KEY
+    ? { name: "GC follow-up emails", ok: true, detail: "RESEND_API_KEY is set." }
+    : { name: "GC follow-up emails", ok: false, detail: "Add RESEND_API_KEY in Vercel so follow-ups can be emailed (see README)." });
+  out.push(process.env.CRON_SECRET
+    ? { name: "Morning follow-up run", ok: true, detail: "CRON_SECRET is set, so the weekday run can start." }
+    : { name: "Morning follow-up run", ok: false, detail: "Add CRON_SECRET in Vercel so the weekday follow-up run can start." });
   return out;
 }

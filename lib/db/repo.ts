@@ -4,6 +4,26 @@ import type {
 
 export type CatalogItem = { labor: LaborRate; material: Material; equipment: Equipment };
 
+// Tables added after the first version. They all have id + company_id and are
+// read and written through the small generic calls at the bottom of Repo.
+export const TABLES = [
+  "ticket_reminders",
+  "daily_reports",
+  "daily_report_crew",
+  "daily_report_photos",
+  "project_contracts",
+  "sov_lines",
+  "pay_apps",
+  "pay_app_lines",
+  "project_budgets",
+  "job_cost_entries",
+  "project_lien_info",
+  "lien_waivers",
+] as const;
+export type TableName = (typeof TABLES)[number];
+export type Where = Record<string, string | number | boolean | null>;
+export type Row = { id: string } & Record<string, unknown>;
+
 // Everything the pages need from storage. Two versions exist: Supabase (real)
 // and an in-memory demo. Every call is already limited to the signed-in
 // person's company.
@@ -31,4 +51,22 @@ export interface Repo {
   listMembers(): Promise<Member[]>;
   addMember(m: { email: string; full_name: string; role: Role; password: string }): Promise<void>;
   updateMemberRole(userId: string, role: Role): Promise<void>;
+
+  setRemindersPaused(ticketId: string, paused: boolean): Promise<void>;
+  setExported(ticketIds: string[], at: string | null): Promise<void>;
+
+  // Files (photos) for the add-on features, in the company's private storage.
+  putFile(folder: string, bytes: Uint8Array, contentType: string): Promise<string>;
+  fileUrls(paths: string[]): Promise<string[]>;
+  readFile(path: string): Promise<Uint8Array | null>;
+  removeFiles(paths: string[]): Promise<void>;
+
+  // Generic access to the add-on tables, always limited to this company.
+  // orderBy is a column name, with a leading "-" for newest/largest first.
+  list<T extends Row>(table: TableName, where?: Where, orderBy?: string): Promise<T[]>;
+  get<T extends Row>(table: TableName, id: string): Promise<T | null>;
+  insert(table: TableName, rows: Record<string, unknown>[]): Promise<string[]>;
+  update(table: TableName, id: string, patch: Record<string, unknown>): Promise<void>;
+  remove(table: TableName, id: string): Promise<void>;
+  removeWhere(table: TableName, where: Where): Promise<void>;
 }

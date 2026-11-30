@@ -37,10 +37,10 @@ export function buildSeedData(now = new Date()): SeedData {
   const date = (d: number) => ago(d).slice(0, 10);
 
   const laborRates: SeedData["laborRates"] = [
-    { name: "Foreman", reg_rate: 128, ot_rate: 192, dt_rate: 256, active: true },
-    { name: "Journeyman Electrician", reg_rate: 115, ot_rate: 172.5, dt_rate: 230, active: true },
-    { name: "Apprentice", reg_rate: 78, ot_rate: 117, dt_rate: 156, active: true },
-    { name: "Low Voltage Technician", reg_rate: 98, ot_rate: 147, dt_rate: 196, active: true },
+    { name: "Foreman", reg_rate: 128, ot_rate: 192, dt_rate: 256, cost_rate: 82, active: true },
+    { name: "Journeyman Electrician", reg_rate: 115, ot_rate: 172.5, dt_rate: 230, cost_rate: 71, active: true },
+    { name: "Apprentice", reg_rate: 78, ot_rate: 117, dt_rate: 156, cost_rate: 44, active: true },
+    { name: "Low Voltage Technician", reg_rate: 98, ot_rate: 147, dt_rate: 196, cost_rate: 56, active: true },
   ];
   const materials: SeedData["materials"] = [
     { name: '3/4" EMT conduit', unit: "ft", unit_cost: 0.95, active: true },
@@ -133,6 +133,15 @@ export function buildSeedData(now = new Date()): SeedData {
       equipment_markup_pct: 10,
       material_tax_pct: 8.265,
       co_terms: "This change order covers only the work described above. Pricing is based on signed time and material tickets. Please sign and return to authorize billing.",
+      reminders_enabled: true,
+      reminder_first_days: 7,
+      reminder_repeat_days: 7,
+      reminder_max: 3,
+      reminder_reply_to: "",
+      acct_ar_account: "Accounts Receivable",
+      acct_income_account: "Construction Income",
+      acct_item_name: "Change Order",
+      acct_terms_days: 30,
     },
     laborRates, materials, equipment, projects, tickets,
   };
