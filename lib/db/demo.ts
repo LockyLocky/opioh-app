@@ -17,6 +17,7 @@ type Store = {
   tickets: StoredTicket[];
   members: Member[];
   tables: Record<TableName, Row[]>;
+  files: Map<string, { bytes: Uint8Array; type: string }>;
 };
 
 const g = globalThis as unknown as { __opiohDemo?: Store };
@@ -67,7 +68,7 @@ function build(): Store {
     return withIds.map((r) => r.id);
   });
   return {
-    company, catalog: { labor, material, equipment }, projects, tickets, tables,
+    company, catalog: { labor, material, equipment }, projects, tickets, tables, files: new Map(),
     members: [
       { user_id: DEMO_USER.userId, email: DEMO_USER.email, full_name: DEMO_USER.fullName, role: "owner" },
       { user_id: id(), email: "luis@example.com", full_name: "Luis Moreno", role: "foreman" },
@@ -203,6 +204,20 @@ export function createDemoRepo(): Repo {
 
     async setRemindersPaused(tid, paused) { find(tid).reminders_paused = paused; },
     async setExported(ids, at) { for (const t of s.tickets) if (ids.includes(t.id)) t.exported_at = at; },
+
+    async putFile(folder, bytes, type) {
+      const path = `demo/${folder}/${id()}`;
+      s.files.set(path, { bytes, type });
+      return path;
+    },
+    async fileUrls(paths) {
+      return paths.map((p) => {
+        const f = s.files.get(p);
+        return f ? `data:${f.type};base64,${Buffer.from(f.bytes).toString("base64")}` : "";
+      });
+    },
+    async readFile(path) { return s.files.get(path)?.bytes ?? null; },
+    async removeFiles(paths) { for (const p of paths) s.files.delete(p); },
 
     async list<T extends Row>(table: TableName, where: Where = {}, orderBy?: string) {
       const rows = s.tables[table].filter((r) => matches(r, where)).map((r) => ({ ...r }) as T);

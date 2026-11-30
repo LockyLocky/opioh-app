@@ -15,7 +15,7 @@ const NUM = new Set([
   "labor_markup_pct", "material_markup_pct", "equipment_markup_pct", "material_tax_pct", "total",
   "reg_rate", "ot_rate", "dt_rate", "unit_cost", "rate", "workers", "reg_hours", "ot_hours", "dt_hours", "quantity",
   // add-on tables
-  "amount",
+  "amount", "temp_high", "temp_low", "delay_hours", "hours",
 ]);
 function nums<T>(row: Record<string, unknown>): T {
   const out: Record<string, unknown> = { ...row };
@@ -259,6 +259,25 @@ export function createSupabaseRepo(sb: SupabaseClient, session: SessionInfo): Re
 
     async setExported(ticketIds, at) {
       if (ticketIds.length) check(await sb.from("tickets").update({ exported_at: at }).in("id", ticketIds).eq("company_id", companyId));
+    },
+
+    async putFile(folder, bytes, contentType) {
+      const ext = contentType === "image/png" ? "png" : contentType === "application/pdf" ? "pdf" : "jpg";
+      const path = `${companyId}/${folder.replace(/[^\w\-/]/g, "")}/${crypto.randomUUID()}.${ext}`;
+      check(await sb.storage.from(BUCKET).upload(path, bytes, { contentType }));
+      return path;
+    },
+    async fileUrls(paths) {
+      if (!paths.length) return [];
+      const { data } = await sb.storage.from(BUCKET).createSignedUrls(paths, 3600);
+      return paths.map((_, i) => data?.[i]?.signedUrl ?? "");
+    },
+    async readFile(path) {
+      const { data } = await sb.storage.from(BUCKET).download(path);
+      return data ? new Uint8Array(await data.arrayBuffer()) : null;
+    },
+    async removeFiles(paths) {
+      if (paths.length) await sb.storage.from(BUCKET).remove(paths);
     },
 
     async list<T extends Row>(table: TableName, where: Where = {}, orderBy?: string) {

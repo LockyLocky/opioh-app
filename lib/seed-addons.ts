@@ -28,6 +28,48 @@ export function buildAddonSeed(s: SeedData, now = new Date()): AddonSeed {
   });
   seed.ticket_reminders = [reminder(4, 17), reminder(4, 10), reminder(4, 3), reminder(5, 13), reminder(5, 6), reminder(6, 6)];
 
+  // Daily reports: every weekday for the last six weeks on each job.
+  const work: Record<number, string[]> = {
+    0: ["Rough-in at exam rooms 301-308: boxes, EMT and pull strings.", "Pulled branch circuits to panel 3LA, made up devices in rooms 309-314.", "Set troffers and occupancy sensors in the east corridor.", "Terminations at panel 3LA, labeled circuits, rough-in walk with GC super.", "Low voltage pathways and backboxes at the nurse station."],
+    1: ["Unit 2A-2F feeders pulled from house panel, meter bank prep.", "Rough-in units 3A-3D: boxes, MC homeruns, smoke detector bases.", "Corridor lighting level 3, exit signs and emergency battery packs.", "Trim-out units 2A-2C: devices, plates, fixtures.", "Garage lighting conduit and boxes along gridline C."],
+    2: ["Underground for dock door controls, inspection ready.", "Set panel LP-2, pulled feeders from MDP.", "High-bay LED fixtures in aisles 1-6 from the boom lift.", "Rack-mounted receptacles along the north wall, strut and conduit.", "Fire alarm pathway coordination with FA contractor, sleeves at rated walls."],
+  };
+  const crews: Record<number, [number, number, number][]> = { // [labor rate index, people, hours]
+    0: [[0, 1, 8], [1, 3, 8], [2, 2, 8]],
+    1: [[0, 1, 8], [1, 2, 8], [2, 1, 8]],
+    2: [[0, 1, 8], [1, 4, 8], [2, 2, 8], [3, 1, 8]],
+  };
+  const authors = ["Luis Moreno", "Dana Whitfield", "Tom Reyes"];
+  const weather = ["Clear", "Clear", "Partly cloudy", "Windy", "Overcast", "Clear", "Freezing", "Snow"];
+  const reports: SeedRow[] = [];
+  const crew: SeedRow[] = [];
+  for (let d = 42; d >= 1; d--) {
+    const date = new Date(now.getTime() - d * day);
+    if (date.getDay() === 0 || date.getDay() === 6) continue;
+    for (let pi = 0; pi < 3; pi++) {
+      const n = d * 3 + pi;
+      const key = `r${d}_${pi}`;
+      const w = weather[n % weather.length];
+      const delay = n % 11 === 0 ? { delays: "Waited on drywall to close up the ceiling grid; crew moved to another area mid-morning.", delay_hours: 3 }
+        : n % 13 === 0 ? { delays: "Inspector no-show for rough-in; rescheduled for tomorrow.", delay_hours: 2 } : { delays: "", delay_hours: 0 };
+      reports.push({
+        _key: key, project_id: `@p:${pi}`, report_date: ago(d).slice(0, 10), weather: w,
+        temp_high: w === "Freezing" || w === "Snow" ? 34 : 48 + (n % 9), temp_low: w === "Freezing" || w === "Snow" ? 19 : 27 + (n % 7),
+        work_performed: work[pi][n % work[pi].length], ...delay,
+        deliveries: n % 4 === 0 ? "Wire and fittings delivered from supplier, checked against packing slip." : "",
+        visitors: n % 6 === 0 ? "GC superintendent walk-through; no issues noted." : "",
+        safety: n % 5 === 0 ? "Toolbox talk: ladder safety and 3 points of contact." : "Toolbox talk held, no incidents.",
+        created_by_name: authors[pi], created_at: ago(d, 16),
+      });
+      crews[pi].forEach(([rate, people, hours], i) => {
+        const ot = d % 7 === 0 && rate === 1 ? 2 : 0;
+        crew.push({ report_id: `@daily_reports:${key}`, position: i, labor_rate_id: `@l:${rate}`, classification: s.laborRates[rate].name, workers: people, hours, ot_hours: ot, names: "" });
+      });
+    }
+  }
+  seed.daily_reports = reports;
+  seed.daily_report_crew = crew;
+
   return seed;
 }
 

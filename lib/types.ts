@@ -166,3 +166,33 @@ export type ReminderLog = {
   status: "sent" | "failed";
   detail: string;
 };
+
+// ---------- Daily reports ----------
+
+export type DailyReport = {
+  id: string;
+  project_id: string;
+  report_date: string; // YYYY-MM-DD
+  weather: string;
+  temp_high: number | null;
+  temp_low: number | null;
+  work_performed: string;
+  delays: string;
+  delay_hours: number;
+  deliveries: string;
+  visitors: string; // inspections, visitors, meetings
+  safety: string;
+  created_by_name: string;
+  created_at: string;
+};
+
+export type CrewLine = {
+  labor_rate_id: string | null;
+  classification: string;
+  workers: number;
+  hours: number; // regular hours per worker
+  ot_hours: number; // overtime hours per worker
+  names: string;
+};
+
+export type DailyReportInput = Omit<DailyReport, "id" | "created_by_name" | "created_at"> & { crew: CrewLine[] };

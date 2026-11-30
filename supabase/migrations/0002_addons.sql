@@ -76,3 +76,77 @@ alter table public.companies
   add column if not exists acct_terms_days integer not null default 30;
 
 alter table public.tickets add column if not exists exported_at timestamptz;
+
+-- ================= 3. Daily reports =================
+-- Foremen write these, so everyone in the company can read and write them.
+-- No dollar amounts are stored here. Only admins can delete a report.
+
+create table if not exists public.daily_reports (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references public.companies(id) on delete cascade,
+  project_id uuid not null references public.projects(id) on delete restrict,
+  report_date date not null default current_date,
+  weather text not null default '',
+  temp_high integer,
+  temp_low integer,
+  work_performed text not null default '',
+  delays text not null default '',
+  delay_hours numeric(6,2) not null default 0,
+  deliveries text not null default '',
+  visitors text not null default '',
+  safety text not null default '',
+  created_by uuid references auth.users(id) on delete set null,
+  created_by_name text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists daily_reports_project on public.daily_reports (company_id, project_id, report_date);
+
+create table if not exists public.daily_report_crew (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references public.companies(id) on delete cascade,
+  report_id uuid not null references public.daily_reports(id) on delete cascade,
+  position integer not null default 0,
+  labor_rate_id uuid references public.labor_rates(id) on delete set null,
+  classification text not null default '',
+  workers numeric(6,2) not null default 1,
+  hours numeric(6,2) not null default 0,
+  ot_hours numeric(6,2) not null default 0,
+  names text not null default ''
+);
+create index if not exists daily_report_crew_report on public.daily_report_crew (report_id);
+
+create table if not exists public.daily_report_photos (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references public.companies(id) on delete cascade,
+  report_id uuid not null references public.daily_reports(id) on delete cascade,
+  storage_path text not null,
+  caption text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists daily_report_photos_report on public.daily_report_photos (report_id);
+
+do $$
+declare t text;
+begin
+  foreach t in array array['daily_reports','daily_report_crew','daily_report_photos'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('drop policy if exists "members read %1$s" on public.%1$I', t);
+    execute format('drop policy if exists "members insert %1$s" on public.%1$I', t);
+    execute format('drop policy if exists "members update %1$s" on public.%1$I', t);
+    execute format('create policy "members read %1$s" on public.%1$I for select using (company_id in (select public.my_company_ids()))', t);
+    execute format('create policy "members insert %1$s" on public.%1$I for insert with check (company_id in (select public.my_company_ids()))', t);
+    execute format('create policy "members update %1$s" on public.%1$I for update using (company_id in (select public.my_company_ids())) with check (company_id in (select public.my_company_ids()))', t);
+  end loop;
+end $$;
+drop policy if exists "admins delete daily_reports" on public.daily_reports;
+create policy "admins delete daily_reports" on public.daily_reports for delete using (public.is_company_admin(company_id));
+-- Editing a report replaces its crew lines, and anyone can remove a photo they added.
+drop policy if exists "members delete daily_report_crew" on public.daily_report_crew;
+create policy "members delete daily_report_crew" on public.daily_report_crew for delete using (company_id in (select public.my_company_ids()));
+drop policy if exists "members delete daily_report_photos" on public.daily_report_photos;
+create policy "members delete daily_report_photos" on public.daily_report_photos for delete using (company_id in (select public.my_company_ids()));
+
+select public.check_ref('daily_reports', 'projects', 'project_id');
+select public.check_ref('daily_report_crew', 'daily_reports', 'report_id');
+select public.check_ref('daily_report_crew', 'labor_rates', 'labor_rate_id');
+select public.check_ref('daily_report_photos', 'daily_reports', 'report_id');

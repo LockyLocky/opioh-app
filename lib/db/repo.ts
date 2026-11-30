@@ -8,6 +8,9 @@ export type CatalogItem = { labor: LaborRate; material: Material; equipment: Equ
 // read and written through the small generic calls at the bottom of Repo.
 export const TABLES = [
   "ticket_reminders",
+  "daily_reports",
+  "daily_report_crew",
+  "daily_report_photos",
 ] as const;
 export type TableName = (typeof TABLES)[number];
 export type Where = Record<string, string | number | boolean | null>;
@@ -43,6 +46,12 @@ export interface Repo {
 
   setRemindersPaused(ticketId: string, paused: boolean): Promise<void>;
   setExported(ticketIds: string[], at: string | null): Promise<void>;
+
+  // Files (photos) for the add-on features, in the company's private storage.
+  putFile(folder: string, bytes: Uint8Array, contentType: string): Promise<string>;
+  fileUrls(paths: string[]): Promise<string[]>;
+  readFile(path: string): Promise<Uint8Array | null>;
+  removeFiles(paths: string[]): Promise<void>;
 
   // Generic access to the add-on tables, always limited to this company.
   // orderBy is a column name, with a leading "-" for newest/largest first.
