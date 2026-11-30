@@ -18,6 +18,27 @@ Served at **app.opioh.com**. The marketing site lives in the separate `Opioh-Web
 4. **Tracking board.** Signed → Submitted → Approved → Billed, with the dollars and the days sitting in
    each stage. Cards turn red when they've waited too long (3 days signed, 14 submitted, 30 approved).
 
+### Original contracts
+
+Before any change order, there's the original contract. **Contracts** (owners and admins) builds it:
+
+- **Scope, inclusions, exclusions and clarifications**, schedule dates, retainage, payment terms and your
+  terms and conditions. Your latest exclusions, terms and wording carry over to the next contract.
+- **Estimate from the price book** (yours only, the GC never sees it): labor hours at your cost per hour,
+  materials and equipment at price-book cost, lump material and sub lines, sales tax, then overhead and
+  profit. Use the estimated price, or type a lump sum and see your margin.
+- **Schedule of values** that must add up to the price (one click spreads the price across the lines).
+- **Send for signature.** Locks the proposal and emails the GC a private link plus the PDF. The GC reads it on
+  any phone or computer and signs on screen, or declines with a note. You see when they opened it. Signed on
+  paper or on the GC's own subcontract form? Record that instead.
+- **When it's accepted, the job is set up:** the contract sum, retainage and schedule of values for pay
+  applications, the estimate as the job budget (unless you already set one), and the owner for lien notices
+  and waivers. Change orders then add to the contract sum: the contract page, each change order and the
+  change order PDF show original contract + approved change orders = contract sum to date.
+
+The starting terms are plain-English wording, **not legal advice**. Have a construction attorney review your
+version once before you rely on it; your edits carry forward.
+
 ### Add-ons
 
 5. **GC follow-up emails.** Change orders sitting with the GC get a polite reminder email on a schedule
@@ -159,6 +180,13 @@ Do this once, after steps 1 to 4. About 10 minutes.
    and fill in **GC replies go to** with your office email so GCs' replies come to you. In **Price book**, fill in
    **Your cost $/hr** for each labor class so job cost has real numbers.
 
+### 5b. Turn on Contracts
+
+**Supabase → SQL Editor:** paste and run [`supabase/migrations/0005_contracts.sql`](supabase/migrations/0005_contracts.sql)
+(after 0001 through 0004). It only adds a table and one column, so nothing existing changes. Until it's run, the
+Contracts page tells you to run it and the rest of the app works as before. Emails to GCs use the same
+`RESEND_API_KEY` as follow-ups; without it, copy the signing link from the contract page and send it yourself.
+
 ### 6. Subscriptions (Stripe)
 
 New sign-ups look around a sample company (Copperhawk Electric) and can't change anything. Once they pay
@@ -197,8 +225,9 @@ three Supabase values, then:
 npm run seed -- demo@opioh.com ChooseAPassword123
 ```
 
-That creates a separate "Copperhawk Electric" company with that login, including sample daily reports,
-pay applications, budgets and lien waivers. It never touches other companies. Run step 5's SQL first.
+That creates a separate "Copperhawk Electric" company with that login, including sample contracts, daily
+reports, pay applications, budgets and lien waivers. It never touches other companies. Run the SQL in steps 5
+and 5b first.
 
 ## For developers
 
@@ -216,13 +245,18 @@ pay applications, budgets and lien waivers. It never touches other companies. Ru
   prices a foreman's ticket from the price book (`applyPriceBook` in `lib/pricing.ts`). A new non-price
   column on those tables needs a grant in a migration and an entry in the column lists in `supabase.ts`.
 - Pure, tested logic: `lib/reminders.ts`, `lib/export.ts`, `lib/payapp.ts`, `lib/jobcost.ts`, `lib/lien.ts`,
-  `lib/billing.ts`, `lib/stripe.ts`, `lib/onboarding.ts`.
+  `lib/billing.ts`, `lib/stripe.ts`, `lib/onboarding.ts`, `lib/contracts.ts`.
 - Subscriptions: `getContext()` picks access from `companies.billing_status` (`lib/billing.ts`). Never paid →
   the in-memory sample company behind `readOnlyRepo` (`lib/db/readonly.ts`); subscription ended → their own data
   behind `readOnlyRepo`. Every Repo write must be listed in `REPO_WRITES` (a test enforces it); side effects that
   aren't Repo writes (like emails) call `repo.assertWritable()` first. `0004_billing.sql` adds restrictive RLS so
   the database refuses writes too. Billing columns are read and written only with the service key. Stripe calls
   are plain `fetch` in `lib/stripe.ts`; the webhook is `app/api/stripe/webhook/route.ts`.
+- Contracts: one `contracts` table (`0005_contracts.sql`, admin-only) with the estimate and schedule of values
+  as JSON. Pure logic in `lib/contracts.ts` (tested), storage and "set up the job when accepted" in
+  `lib/contracts-store.ts`. The GC signing page is `app/accept/[token]` (public in `proxy.ts`): it finds the
+  contract by its random link with the service key (`lib/contracts-public.ts`) and only ever touches that one
+  company. Pages outside Contracts use `listContractsSafe`, so they keep working before 0005 is run.
 - `lib/lien-forms.ts` holds the statutory waiver text. Don't edit it unless the Legislature amends NRS 108.2457.
 - The follow-up job is `app/api/cron/reminders/route.ts`, called by Vercel Cron with `CRON_SECRET`. The service
   key is only used to add team members (after an admin check) and by the seed script.

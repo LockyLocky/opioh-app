@@ -8,7 +8,13 @@ export default async function MorePage() {
   const { session } = await getContext();
   const admin = isAdmin(session);
   const groups: { title: string; items: { href: string; label: string; sub: string }[] }[] = [
-    { title: "Jobs", items: [{ href: "/projects", label: "Projects", sub: "Jobs, GCs and contacts" }] },
+    {
+      title: "Jobs",
+      items: [
+        { href: "/projects", label: "Projects", sub: "Jobs, GCs and contacts" },
+        ...(admin ? [{ href: "/contracts", label: "Contracts", sub: "Original contracts the GC signs online" }] : []),
+      ],
+    },
     ...(admin ? [{
       title: "Billing",
       items: [

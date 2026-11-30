@@ -28,8 +28,8 @@ export default async function StartPage({ searchParams }: { searchParams: Promis
         <h1 className="h1">Getting started</h1>
         <p className="text-sm text-muted">
           {preview
-            ? "Fifteen steps that show everything Opioh does. Each one links to a finished example in the sample company. Subscribe to do them in your own."
-            : `Fifteen steps from setup to getting paid. They tick themselves off as you go. ${p.done} of ${p.total} done.`}
+            ? `${p.total} steps that show everything Opioh does. Each one links to a finished example in the sample company. Subscribe to do them in your own.`
+            : `${p.total} steps from setup to getting paid. They tick themselves off as you go. ${p.done} of ${p.total} done.`}
         </p>
       </div>
       {preview ? (

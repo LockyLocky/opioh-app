@@ -1,5 +1,6 @@
 import "server-only";
 import { buildChangeOrderPdf } from "./pdf.ts";
+import { coContractSum } from "./contracts-store.ts";
 import { buildReminderEmail, planReminder } from "./reminders.ts";
 import { emailConfigured, sendEmail } from "./email.ts";
 import { coNo, ticketNo } from "./format.ts";
@@ -28,7 +29,7 @@ export async function sendReminder(repo: Repo, company: Company, ticketId: strin
   if (!emailConfigured()) return { ok: false, detail: "Email isn't set up yet: add RESEND_API_KEY in Vercel (see README)." };
 
   const email = buildReminderEmail(t, company, count + 1, now);
-  const pdf = await buildChangeOrderPdf(t, company);
+  const pdf = await buildChangeOrderPdf(t, company, await coContractSum(repo, t));
   let replyTo = company.reminder_reply_to.trim();
   if (!replyTo) replyTo = (await repo.listMembers()).find((m) => m.role === "owner")?.email ?? "";
   const name = `${coNo(t.co_number) || ticketNo(t.number)} ${t.title}`.replace(/[^\w\- ]+/g, "").slice(0, 80).trim();

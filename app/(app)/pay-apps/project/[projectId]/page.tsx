@@ -8,6 +8,8 @@ import { ScheduleEditor } from "@/components/ScheduleEditor";
 import { coNo, money, shortDate } from "@/lib/format";
 import { saveContractAction, startPayApp } from "../../actions";
 import { PayAppBadge } from "../../badge";
+import { listContractsSafe } from "@/lib/contracts-store";
+import { contractNo } from "@/lib/contracts";
 
 export const metadata = { title: "Job billing" };
 
@@ -17,7 +19,9 @@ export default async function ProjectBillingPage({ params }: { params: Promise<{
   if (!isAdmin(session)) return <p className="text-sm text-muted">Only owners and admins can see pay applications.</p>;
   const project = (await repo.listProjects()).find((p) => p.id === projectId);
   if (!project) notFound();
-  const [b, tickets] = await Promise.all([loadProjectBilling(repo, projectId), repo.listTickets()]);
+  const [b, tickets, contracts] = await Promise.all([loadProjectBilling(repo, projectId), repo.listTickets(), listContractsSafe(repo)]);
+  const accepted = contracts.find((x) => x.project_id === projectId && x.status === "accepted");
+  const proposal = contracts.find((x) => x.project_id === projectId);
   const c = b.contract;
   const last = b.computed[b.computed.length - 1];
   const draft = b.apps.find((a) => a.status === "draft");
@@ -86,6 +90,17 @@ export default async function ProjectBillingPage({ params }: { params: Promise<{
       <section className="card p-4 sm:p-5">
         <h2 className="mb-1 font-bold">Contract</h2>
         <p className="mb-4 text-sm text-muted">From your subcontract with {project.gc_name || "the GC"}. Printed on each pay application.</p>
+        {accepted ? (
+          <p className="mb-4 rounded-lg bg-brand-soft px-3 py-2 text-sm text-brand-dark">
+            Set up from <Link href={`/contracts/${accepted.id}`} className="font-semibold underline">contract {contractNo(accepted.number)}</Link>, accepted {shortDate(accepted.accepted_at)}. Change orders add to it as they&apos;re approved.
+          </p>
+        ) : !c && (
+          <p className="mb-4 rounded-lg bg-paper px-3 py-2 text-sm">
+            {proposal
+              ? <>Proposal <Link href={`/contracts/${proposal.id}`} className="font-semibold text-brand underline">{contractNo(proposal.number)}</Link> fills this in, with its schedule of values, when the GC accepts it. Or enter the contract by hand below.</>
+              : <>Bidding this job? <Link href={`/contracts/new?project=${projectId}`} className="font-semibold text-brand underline">Build the original contract</Link> and this fills in when the GC signs it. Or enter it by hand below.</>}
+          </p>
+        )}
         <ActionForm action={saveContractAction} submitLabel={c ? "Save contract" : "Set up billing"}>
           <input type="hidden" name="project_id" value={projectId} />
           <div className="grid gap-4 sm:grid-cols-3">

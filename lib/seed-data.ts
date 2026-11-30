@@ -69,6 +69,8 @@ export function buildSeedData(now = new Date()): SeedData {
     { name: "Kestrel Medical Office, 3rd floor TI", number: "24-118", address: "1800 Kestrel Way, Reno, NV", gc_name: "Quarry Lane Builders", gc_contact_name: "Marcus Hale", gc_contact_email: "mhale@example.com", active: true },
     { name: "Larkspur Lofts, Phase 2", number: "24-131", address: "300 Larkspur Row, Reno, NV", gc_name: "Tallgrass & Finch Construction", gc_contact_name: "Priya Shah", gc_contact_email: "pshah@example.com", active: true },
     { name: "Bramblewood Logistics Center, Bldg C", number: "25-007", address: "75 Bramblewood Dr, Sparks, NV", gc_name: "Ninebark General Contractors", gc_contact_name: "Jim Okafor", gc_contact_email: "jokafor@example.com", active: true },
+    // Out to bid: the proposal is still a draft.
+    { name: "Tamarack Dental, new clinic", number: "25-019", address: "2240 Tamarack Bend, Reno, NV", gc_name: "Juniper Hollow Builders", gc_contact_name: "Elena Vasquez", gc_contact_email: "evasquez@example.com", active: true },
   ];
 
   const L = (i: number, workers: number, reg: number, ot = 0, dt = 0) => {

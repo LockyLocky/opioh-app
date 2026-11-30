@@ -2,8 +2,9 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseAnonKey, supabaseUrl } from "./lib/supabase/env";
 
-// /api/cron and /api/stripe check their own secrets.
-const PUBLIC = ["/login", "/signup", "/auth", "/forgot-password", "/api/cron", "/api/stripe"];
+// /api/cron and /api/stripe check their own secrets. /accept/ is the GC signing
+// page for a contract: its long random link is the key.
+const PUBLIC = ["/login", "/signup", "/auth", "/forgot-password", "/api/cron", "/api/stripe", "/accept/"];
 
 export async function proxy(request: NextRequest) {
   // Demo mode has no logins.

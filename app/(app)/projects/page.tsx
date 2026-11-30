@@ -4,13 +4,17 @@ import { ActionForm } from "@/components/ActionForm";
 import { saveProject } from "../settings/actions";
 import { money } from "@/lib/format";
 import type { Project } from "@/lib/types";
+import { listContractsSafe } from "@/lib/contracts-store";
+import { STATUS_LABEL, contractNo, type GcContract } from "@/lib/contracts";
 
 export const metadata = { title: "Projects" };
 
 export default async function ProjectsPage() {
   const { session, repo } = await getContext();
   const admin = isAdmin(session);
-  const [projects, tickets] = await Promise.all([repo.listProjects(), repo.listTickets()]);
+  const [projects, tickets, contracts] = await Promise.all([repo.listProjects(), repo.listTickets(), admin ? listContractsSafe(repo) : Promise.resolve([] as GcContract[])]);
+  // The job's contract: the accepted one, else the latest proposal.
+  const contractOf = (pid: string) => contracts.find((c) => c.project_id === pid && c.status === "accepted") ?? contracts.find((c) => c.project_id === pid);
   const stats = (pid: string) => {
     const ts = tickets.filter((t) => t.project_id === pid);
     return {
@@ -35,6 +39,12 @@ export default async function ProjectsPage() {
                 </div>
                 <div className="flex items-center gap-4 text-sm">
                   <Link href={`/tickets?project=${p.id}`} className="text-muted hover:text-ink">{st.count} tickets</Link>
+                  {admin && (() => {
+                    const c = contractOf(p.id);
+                    return c
+                      ? <Link href={`/contracts/${c.id}`} className="text-muted hover:text-ink">{contractNo(c.number)} <span className={`badge ${STATUS_LABEL[c.status][1]}`}>{STATUS_LABEL[c.status][0]}</span></Link>
+                      : <Link href={`/contracts/new?project=${p.id}`} className="text-brand hover:underline">+ Contract</Link>;
+                  })()}
                   {admin && <span className="text-muted">Open <b className="text-ink tabular-nums">{money(st.open)}</b></span>}
                   {admin && <span className="text-muted">Billed <b className="text-ink tabular-nums">{money(st.billed)}</b></span>}
                   <Link href={`/tickets/new?project=${p.id}`} className="btn-secondary btn-sm">+ Ticket</Link>

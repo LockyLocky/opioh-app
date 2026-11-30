@@ -81,8 +81,10 @@ for (const t of s.tickets) {
   if (t.equipment.length) must(await sb.from("ticket_equipment").insert(t.equipment.map((l, i) => ({ ...base(i), ...l, equipment_id: ref(l.equipment_id) }))), "equipment");
 }
 
-// Add-on features: reminders, daily reports, pay apps, job cost, lien waivers.
+// Add-on features: contracts, reminders, daily reports, pay apps, job cost, lien waivers.
+// Each run gets its own contract signing links (they must be unique).
+const fresh = (r: Record<string, unknown>) => (r.share_token ? { ...r, share_token: `${r.share_token}-${crypto.randomUUID().slice(0, 8)}` } : r);
 await resolveAddonSeedAsync(buildAddonSeed(s), { ...ids, t: ticketIds }, async (table, rows) =>
-  must(await sb.from(table).insert(rows.map((r) => ({ ...r, company_id: cid }))).select("id"), table).map((r: { id: string }) => r.id));
+  must(await sb.from(table).insert(rows.map((r) => ({ ...(table === "contracts" ? fresh(r) : r), company_id: cid }))).select("id"), table).map((r: { id: string }) => r.id));
 
 console.log(`Done. Sign in as ${email} to see "${s.company.name}" with ${s.tickets.length} sample tickets.`);
