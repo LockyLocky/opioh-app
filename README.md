@@ -36,8 +36,8 @@ Before any change order, there's the original contract. **Contracts** (owners an
   and waivers. Change orders then add to the contract sum: the contract page, each change order and the
   change order PDF show original contract + approved change orders = contract sum to date.
 
-The starting terms are plain-English wording, **not legal advice**. Have a construction attorney review your
-version once before you rely on it; your edits carry forward.
+The default terms are plain-English wording that has been reviewed by an attorney. Each company can edit them,
+and its edits carry forward to its next contract. The app still notes they are **not legal advice** for a specific job.
 
 ### Add-ons
 

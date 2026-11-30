@@ -166,8 +166,8 @@ export function revisedContract(original: number, tickets: { status: string; tot
   return { original: round2(original), approved, pending, revised: round2(original + approved) };
 }
 
-// Starting wording. Plain English, not legal advice: have an attorney review
-// your own version before relying on it.
+// Default wording, reviewed by an attorney. Each company can edit its own copy,
+// and the app still says it is not legal advice for a specific job.
 export const DEFAULT_PAYMENT_TERMS = (retainage: number) =>
   `Progress billing monthly against the schedule of values above, on a pay application (G702 / G703 layout) submitted by the 25th of each month. ` +
   `Payment is due within 30 days of submission, or within 10 days after the Contractor is paid by the Owner, whichever is sooner. ` +
