@@ -1,0 +1,13 @@
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+.vercel
+.DS_Store
+
+# Secrets: never commit these. Copy .env.example to .env.local instead.
+.env
+.env.*
+!.env.example
+*.pem
