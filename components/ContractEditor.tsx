@@ -188,7 +188,7 @@ export function ContractEditor({ contract, catalog }: { contract: GcContract; ca
         </div>
       </section>
 
-      <Card title="Payment and terms" sub="Starting wording only, not legal advice. Have a construction attorney review your terms once; your edits carry over to your next contract.">
+      <Card title="Payment and terms" sub="The default wording has been reviewed by an attorney. Change it to fit your company; your edits carry over to your next contract. Not legal advice for a specific job.">
         <T label="Retainage %" v={f.retainage_pct} on={set("retainage_pct")} num />
         <T label="Proposal valid until" v={f.valid_until} on={set("valid_until")} type="date" />
         <A label="Payment terms" v={f.payment_terms} on={set("payment_terms")} rows={4} />
