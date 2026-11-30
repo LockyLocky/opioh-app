@@ -253,3 +253,58 @@ select public.add_admin_policies('project_budgets');
 select public.add_admin_policies('job_cost_entries');
 select public.check_ref('project_budgets', 'projects', 'project_id');
 select public.check_ref('job_cost_entries', 'projects', 'project_id');
+
+-- ================= 6. Lien waivers and Nevada lien deadlines =================
+-- Admin-only. The waiver text itself lives in the app (lib/lien-forms.ts) so it
+-- always matches NRS 108.2457; these tables hold the blanks you fill in.
+
+create table if not exists public.project_lien_info (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references public.companies(id) on delete cascade,
+  project_id uuid not null references public.projects(id) on delete cascade,
+  owner_name text not null default '',
+  owner_address text not null default '',
+  apn text not null default '',
+  residential boolean not null default false,
+  direct_with_owner boolean not null default false,
+  first_furnished date,
+  last_furnished date,
+  completion_date date,
+  noc_recorded date,
+  nrl_delivered date,
+  lien_recorded date,
+  paid_in_full boolean not null default false,
+  unique (project_id)
+);
+
+create table if not exists public.lien_waivers (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references public.companies(id) on delete cascade,
+  project_id uuid not null references public.projects(id) on delete cascade,
+  pay_app_id uuid references public.pay_apps(id) on delete set null,
+  direction text not null default 'given' check (direction in ('given','received')),
+  waiver_type text not null check (waiver_type in ('conditional_progress','unconditional_progress','conditional_final','unconditional_final')),
+  status text not null default 'draft' check (status in ('draft','sent','received')),
+  claimant text not null default '',
+  customer text not null default '',
+  property_name text not null default '',
+  property_location text not null default '',
+  invoice_ref text not null default '',
+  payment_amount numeric(14,2) not null default 0,
+  payment_period text not null default '',
+  disputed_amount numeric(14,2) not null default 0,
+  waiver_date date,
+  signer_name text not null default '',
+  signer_title text not null default '',
+  notes text not null default '',
+  status_date date,
+  created_at timestamptz not null default now()
+);
+create index if not exists lien_waivers_project on public.lien_waivers (project_id);
+create index if not exists lien_waivers_pay_app on public.lien_waivers (pay_app_id);
+
+select public.add_admin_policies('project_lien_info');
+select public.add_admin_policies('lien_waivers');
+select public.check_ref('project_lien_info', 'projects', 'project_id');
+select public.check_ref('lien_waivers', 'projects', 'project_id');
+select public.check_ref('lien_waivers', 'pay_apps', 'pay_app_id');

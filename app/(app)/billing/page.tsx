@@ -3,6 +3,7 @@ import { getContext, isAdmin } from "@/lib/db";
 import { money } from "@/lib/format";
 import { loadAllBilling } from "@/lib/payapps-store";
 import { loadAllJobCost } from "@/lib/jobcost-store";
+import { loadAllLien, type LienWaiver } from "@/lib/lien-store";
 
 export const metadata = { title: "Billing" };
 
@@ -10,7 +11,13 @@ export default async function BillingPage() {
   const { session, repo } = await getContext();
   if (!isAdmin(session)) return <p className="text-sm text-muted">Only owners and admins can see billing.</p>;
   const projects = (await repo.listProjects()).filter((p) => p.active);
-  const [tickets, billing, costs] = await Promise.all([repo.listTickets(), loadAllBilling(repo), loadAllJobCost(repo, projects.map((p) => p.id))]);
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+  const [tickets, billing, costs, liens, waivers] = await Promise.all([
+    repo.listTickets(), loadAllBilling(repo), loadAllJobCost(repo, projects.map((p) => p.id)),
+    loadAllLien(repo, projects.map((p) => p.id), today), repo.list<LienWaiver>("lien_waivers"),
+  ]);
+  const urgent = liens.filter((l) => l.lien.deadlines.some((d) => d.state === "soon" || d.state === "overdue")).length;
+  const openWaivers = waivers.filter((w) => w.status === "draft").length;
   const watch = costs.filter((c) => c.jc.status === "over" || c.jc.status === "watch").length;
   const latest = billing.map((b) => b.computed[b.computed.length - 1]).filter(Boolean);
   const held = latest.reduce((s, x) => s + x.retainage, 0);
@@ -22,6 +29,11 @@ export default async function BillingPage() {
       href: "/pay-apps", title: "Pay applications",
       body: "Monthly G702 / G703 billing with approved change orders folded in, and retainage tracked.",
       stat: `${money(unpaid)} billed, not paid · ${money(held)} retainage held`,
+    },
+    {
+      href: "/lien-waivers", title: "Lien waivers and deadlines",
+      body: "Nevada's statutory waiver forms filled in from your pay apps, and each job's lien deadlines.",
+      stat: [urgent ? `${urgent} job${urgent === 1 ? "" : "s"} with a deadline coming up` : "No deadlines coming up", openWaivers ? `${openWaivers} waiver${openWaivers === 1 ? "" : "s"} to finish` : ""].filter(Boolean).join(" · "),
     },
     {
       href: "/job-cost", title: "Job cost vs. budget",

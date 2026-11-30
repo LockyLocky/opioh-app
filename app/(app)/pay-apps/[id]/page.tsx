@@ -30,7 +30,10 @@ export default async function PayAppPage({ params }: { params: Promise<{ id: str
           <h1 className="h1">Pay application #{p.app.number} <PayAppBadge status={p.app.status} /></h1>
           <p className="text-sm text-muted">Period to {shortDate(p.app.period_to)} · {project.gc_name}{p.app.retainage_pct === 0 && " · final, retainage released"}</p>
         </div>
-        <a href={`/pay-apps/${id}/pdf`} target="_blank" className="btn-secondary">PDF (G702 / G703)</a>
+        <div className="flex flex-wrap gap-2">
+          {p.app.status !== "draft" && <Link href={`/lien-waivers?pay_app=${id}`} className="btn-secondary">Lien waivers</Link>}
+          <a href={`/pay-apps/${id}/pdf`} target="_blank" className="btn-secondary">PDF (G702 / G703)</a>
+        </div>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-3">

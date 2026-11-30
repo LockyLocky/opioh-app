@@ -49,6 +49,7 @@ export function buildAddonSeed(s: SeedData, now = new Date()): AddonSeed {
     const date = new Date(now.getTime() - d * day);
     if (date.getDay() === 0 || date.getDay() === 6) continue;
     for (let pi = 0; pi < 3; pi++) {
+      if (pi === 2 && d > 24) continue; // the warehouse job started about 3.5 weeks ago
       const n = d * 3 + pi;
       const key = `r${d}_${pi}`;
       const w = weather[n % weather.length];
@@ -133,8 +134,30 @@ export function buildAddonSeed(s: SeedData, now = new Date()): AddonSeed {
     const myApps = seed.pay_apps!.filter((r) => r.project_id === `@p:${j.p}`).map((r) => ({ ...r, id: `@pay_apps:${r._key}` }) as unknown as PayApp);
     const myLines = seed.pay_app_lines!.filter((l) => myApps.some((a) => a.id === l.pay_app_id))
       .map((l) => ({ ...l, sov_line_id: String(l.sov_line_id).replace("@sov_lines:", "") }) as unknown as PayAppLine);
-    for (const x of computeProject(j.amount, mySov, myApps, myLines)) {
+    const computed = computeProject(j.amount, mySov, myApps, myLines);
+    for (const x of computed) {
       if (x.app.status === "paid") seed.pay_apps!.find((r) => `@pay_apps:${r._key}` === x.app.id)!.amount_paid = x.currentDue;
+    }
+    // Lien waivers given to the GC for each pay app: conditional when sent, unconditional once paid.
+    // The newest unconditional one is left as a draft to show what's waiting.
+    const lastPaid = computed.filter((x) => x.app.status === "paid").pop();
+    for (const x of computed) {
+      const row = seed.pay_apps!.find((r) => `@pay_apps:${r._key}` === x.app.id)!;
+      const base = {
+        project_id: `@p:${j.p}`, pay_app_id: x.app.id, direction: "given", claimant: s.company.name, customer: s.projects[j.p].gc_name,
+        property_name: s.projects[j.p].name, property_location: s.projects[j.p].address, invoice_ref: `Pay application #${x.app.number}`,
+        payment_period: "", disputed_amount: 0, notes: "",
+      };
+      const sent = String(row.submitted_at).slice(0, 10);
+      (seed.lien_waivers ??= []).push({ ...base, waiver_type: "conditional_progress", status: "sent", payment_amount: x.currentDue, waiver_date: sent, status_date: sent, signer_name: "Rita Castillo", signer_title: "President", created_at: row.submitted_at });
+      if (x.app.status !== "paid") continue;
+      const draft = x === lastPaid;
+      const paid = String(row.paid_at);
+      seed.lien_waivers.push({
+        ...base, waiver_type: "unconditional_progress", status: draft ? "draft" : "sent", payment_amount: x.currentDue,
+        waiver_date: draft ? null : minus(paid, -5), status_date: draft ? null : minus(paid, -5), signer_name: draft ? "" : "Rita Castillo", signer_title: draft ? "" : "President",
+        notes: draft ? "Sign and send this only after the check has cleared the bank." : "", created_at: new Date(paid + "T18:00:00Z").toISOString(),
+      });
     }
   }
 
@@ -160,12 +183,35 @@ export function buildAddonSeed(s: SeedData, now = new Date()): AddonSeed {
     cost(1, 30, "equipment", "Trencher, 2 days", "Reno Rentals", 640),
     cost(1, 16, "equipment", "Scissor lifts, 6 weeks", "Reno Rentals", 3460),
     cost(1, 20, "other", "Low voltage sub, progress", "Silver State Data", 6500),
-    cost(2, 39, "material", "Underground and dock controls", "Sierra Electric Supply", 18350),
-    cost(2, 27, "material", "High-bay LED fixtures, 120 ea", "Western Lighting Sales", 31800),
+    cost(2, 23, "material", "Underground and dock controls", "Sierra Electric Supply", 18350),
+    cost(2, 17, "material", "High-bay LED fixtures, 120 ea", "Western Lighting Sales", 31800),
     cost(2, 11, "material", "Strut, conduit and fittings", "Sierra Electric Supply", 10862.75),
-    cost(2, 25, "equipment", "45 ft boom lift, 3 weeks", "Reno Rentals", 6240),
+    cost(2, 15, "equipment", "45 ft boom lift, 3 weeks", "Reno Rentals", 6240),
     cost(2, 10, "equipment", "Mini excavator, 4 days", "Reno Rentals", 3160),
   ];
+
+  // Lien deadlines for each job, and waivers collected from suppliers and subs.
+  seed.project_lien_info = [
+    { project_id: "@p:0", owner_name: jobs[0].owner, owner_address: s.projects[0].address, apn: "011-234-05", residential: false, direct_with_owner: false,
+      first_furnished: minus(monthEndAgo(4), 18), last_furnished: null, completion_date: null, noc_recorded: null, nrl_delivered: minus(monthEndAgo(4), 12), lien_recorded: null, paid_in_full: false },
+    { project_id: "@p:1", owner_name: jobs[1].owner, owner_address: s.projects[1].address, apn: "007-512-19", residential: true, direct_with_owner: false,
+      first_furnished: minus(monthEndAgo(4), 15), last_furnished: null, completion_date: null, noc_recorded: null, nrl_delivered: minus(monthEndAgo(4), 3), lien_recorded: null, paid_in_full: false },
+    // The warehouse job: notice of right to lien not sent yet, due in about a week.
+    { project_id: "@p:2", owner_name: "", owner_address: "", apn: "", residential: false, direct_with_owner: false,
+      first_furnished: ago(24).slice(0, 10), last_furnished: null, completion_date: null, noc_recorded: null, nrl_delivered: null, lien_recorded: null, paid_in_full: false },
+  ];
+  const incoming = (p: number, type: string, status: string, claimant: string, amount: number, ref: string, daysAgo: number): SeedRow => ({
+    project_id: `@p:${p}`, pay_app_id: null, direction: "received", waiver_type: type, status, claimant, customer: s.company.name,
+    property_name: s.projects[p].name, property_location: s.projects[p].address, invoice_ref: ref, payment_amount: amount,
+    payment_period: "", disputed_amount: 0, waiver_date: status === "received" ? ago(daysAgo).slice(0, 10) : null,
+    signer_name: "", signer_title: "", notes: "", status_date: status === "received" ? ago(daysAgo).slice(0, 10) : null, created_at: ago(daysAgo + 2),
+  });
+  (seed.lien_waivers ??= []).push(
+    incoming(0, "conditional_progress", "received", "Sierra Electric Supply", 11840, "Invoice 48212", 36),
+    incoming(0, "unconditional_progress", "received", "Sierra Electric Supply", 11840, "Invoice 48212", 20),
+    incoming(0, "conditional_progress", "draft", "Tahoe Fire & Life Safety", 1500, "Deposit", 10),
+    incoming(1, "unconditional_progress", "received", "Silver State Data", 6500, "Progress billing 2", 14),
+  );
 
   return seed;
 }

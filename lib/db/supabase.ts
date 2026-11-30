@@ -18,6 +18,7 @@ const NUM = new Set([
   "amount", "temp_high", "temp_low", "delay_hours", "hours",
   "cost_rate", "labor_hours", "labor_cost", "material_cost", "equipment_cost", "other_cost",
   "contract_amount", "retainage_pct", "scheduled_value", "this_period", "stored", "amount_paid",
+  "payment_amount", "disputed_amount",
 ]);
 function nums<T>(row: Record<string, unknown>): T {
   const out: Record<string, unknown> = { ...row };
