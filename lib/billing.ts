@@ -9,7 +9,7 @@
 export type Access = "full" | "preview" | "lapsed";
 
 // Stripe subscription statuses, plus "none" (never subscribed) and "comp"
-// (free access you give a pilot customer by hand).
+// (free access you give a customer by hand).
 export const BILLING_STATUSES = [
   "none", "comp", "trialing", "active", "past_due", "unpaid", "canceled", "incomplete", "incomplete_expired", "paused",
 ] as const;

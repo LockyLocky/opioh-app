@@ -90,8 +90,8 @@ You'll do this once. It takes about 30 minutes. Nothing here costs money on the 
 2. When it's ready, open **SQL Editor → New query**, paste the whole of
    [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql), and click **Run**. You should
    see "Success. No rows returned."
-3. Open **Authentication → Sign In / Providers → Email**. For the pilot, turn **off** "Confirm email" so
-   new accounts work right away. (Leave it on if you'd rather people confirm by email.)
+3. Open **Authentication → Sign In / Providers → Email**. To let new accounts work right away, turn
+   **off** "Confirm email". (Leave it on if you'd rather people confirm by email.)
 4. Open **Authentication → URL Configuration**. Set **Site URL** to `https://app.opioh.com` and add
    `https://app.opioh.com/**` and `http://localhost:3000/**` under Redirect URLs.
 5. Open **Project Settings → API Keys** (or the **Connect** button) and copy three values:
@@ -128,7 +128,7 @@ Then, in **Settings**:
 - **Price book:** labor rates, materials, equipment.
 - **Team:** add each foreman with a temporary password and text it to them.
 
-For a pilot firm, either have their owner sign up, or sign up for them and add them as an owner.
+For a new customer firm, either have their owner sign up, or sign up for them and add them as an owner.
 
 ### 4. Email from opioh.com (via Resend)
 
@@ -213,7 +213,7 @@ values below are in Vercel there's no paywall, so deploying this changes nothing
 To try it without real money, use Stripe's **test mode** keys and price, and pay with card `4242 4242 4242 4242`
 (any future date, any CVC). Switch to the live keys and live price when you're ready.
 
-To give a pilot customer free access, run this in the SQL Editor with their company name:
+To give a customer free access, run this in the SQL Editor with their company name:
 `update public.companies set billing_status = 'comp' where name = 'Their Company';`
 
 ### Optional: load sample data into Supabase
