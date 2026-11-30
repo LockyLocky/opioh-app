@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseAnonKey, supabaseUrl } from "./lib/supabase/env";
 
-const PUBLIC = ["/login", "/signup", "/auth"];
+const PUBLIC = ["/login", "/signup", "/auth", "/forgot-password"];
 
 export async function proxy(request: NextRequest) {
   // Demo mode has no logins.

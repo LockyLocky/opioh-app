@@ -83,6 +83,26 @@ Then, in **Settings**:
 
 For a pilot firm, either have their owner sign up, or sign up for them and add them as an owner.
 
+### 4. Email from opioh.com (via Resend)
+
+Supabase's built-in email only sends a few messages an hour, which breaks sign-ups. Send through Resend instead:
+
+1. **Resend → API Keys → Create API Key.** Name it `Supabase auth`, permission **Sending access**, domain
+   **opioh.com**. Copy it. (Delete any old Resend key that was ever committed to a repo.)
+2. **Supabase → Authentication → Emails → SMTP Settings →** turn on **Enable custom SMTP** and fill in:
+   sender email `noreply@opioh.com`, sender name `Opioh`, host `smtp.resend.com`, port `465`,
+   username `resend`, password = the key from step 1. Save.
+3. **Supabase → Authentication → Emails → Templates.** For each of these, set the subject and paste the
+   whole file from `supabase/templates/`:
+   - Confirm signup: subject `Confirm your Opioh account`, file `confirm-signup.html`
+   - Reset password: subject `Reset your Opioh password`, file `reset-password.html`
+   - Change email address: subject `Confirm your new email for Opioh`, file `change-email.html`
+4. **Supabase → Authentication → Sign In / Providers → Email:** turn **Confirm email** back on.
+
+The links in these emails go to `app.opioh.com/auth/confirm`, which works even if someone signs up on a
+laptop and opens the email on their phone. **Settings → Setup check** in the app (owners only) shows
+whether photo storage and the service key are working.
+
 ### Optional: load sample data into Supabase
 
 To show a prospect realistic data on the real site, copy `.env.example` to `.env.local`, fill in the

@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- Opioh email: Change email address. Paste into Supabase > Authentication > Emails > Change Email Address. Subject: Confirm your new email for Opioh -->
+<html>
+  <body style="margin:0;padding:0;background:#f6f7f8;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#14171f;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f7f8;padding:32px 16px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border:1px solid #e3e5e8;border-radius:12px;">
+            <tr>
+              <td style="padding:28px 28px 0 28px;">
+                <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+                  <td style="background:#0f7a4a;border-radius:7px;width:28px;height:28px;text-align:center;vertical-align:middle;">
+                    <span style="display:inline-block;width:12px;height:12px;border:3px solid #ffffff;border-radius:50%;"></span>
+                  </td>
+                  <td style="padding-left:8px;font-size:18px;font-weight:700;color:#14171f;">Opioh</td>
+                </tr></table>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:24px 28px 8px 28px;">
+                <h1 style="margin:0 0 12px 0;font-size:20px;line-height:1.3;">Confirm your new email</h1>
+                <p style="margin:0 0 20px 0;font-size:15px;line-height:1.5;color:#5f6672;">You asked to change the email on your Opioh account from {{ .Email }} to {{ .NewEmail }}. Tap the button to confirm.</p>
+                <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+                  <td style="background:#0f7a4a;border-radius:8px;">
+                    <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=email_change&amp;next=/board" style="display:inline-block;padding:12px 22px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;">Confirm new email</a>
+                  </td>
+                </tr></table>
+                <p style="margin:20px 0 0 0;font-size:13px;line-height:1.5;color:#5f6672;">If you didn't ask for this, ignore this email and nothing changes.</p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:20px 28px 28px 28px;border-top:1px solid #e3e5e8;font-size:12px;line-height:1.5;color:#8a9099;">
+                Opioh turns signed T&amp;M tickets into priced change orders.<br />
+                Sent to {{ .Email }} from <a href="https://app.opioh.com" style="color:#0f7a4a;">app.opioh.com</a>.
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

@@ -2,6 +2,7 @@ import { getContext, isAdmin } from "@/lib/db";
 import { SettingsTabs } from "@/components/SettingsTabs";
 import { ActionForm } from "@/components/ActionForm";
 import { saveCompany } from "./actions";
+import { runSetupChecks } from "@/lib/db/health";
 
 export const metadata = { title: "Settings" };
 
@@ -9,6 +10,7 @@ export default async function SettingsPage() {
   const { session, repo } = await getContext();
   const c = await repo.getCompany();
   const admin = isAdmin(session);
+  const checks = session.role === "owner" ? await runSetupChecks(session.company.id) : [];
   return (
     <div className="mx-auto max-w-3xl">
       <h1 className="h1 mb-4">Settings</h1>
@@ -44,6 +46,19 @@ export default async function SettingsPage() {
             <textarea id="co_terms" name="co_terms" rows={3} className="input" defaultValue={c.co_terms} />
           </section>
         </ActionForm>
+      )}
+      {checks.length > 0 && (
+        <section className="card mt-6 p-4 sm:p-5">
+          <h2 className="mb-3 font-bold">Setup check</h2>
+          <ul className="space-y-2 text-sm">
+            {checks.map((c) => (
+              <li key={c.name} className="flex gap-2">
+                <span className={c.ok ? "text-brand" : "text-bad"}>{c.ok ? "✓" : "✕"}</span>
+                <span><span className="font-semibold">{c.name}:</span> <span className="text-muted">{c.detail}</span></span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </div>
   );
