@@ -3,9 +3,10 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getContext, isAdmin } from "@/lib/db";
+import { sendReminder } from "@/lib/reminders-run";
 import { STATUSES, type EquipmentLine, type LaborLine, type MaterialLine, type Status, type TicketInput } from "@/lib/types";
 
-export type FormState = { error?: string };
+export type FormState = { error?: string; ok?: string };
 
 const n = (v: unknown, max = 1_000_000) => {
   const x = Number(v);
@@ -144,4 +145,21 @@ export async function deleteTicket(form: FormData) {
   await repo.deleteTicket(s(form.get("id"), 64));
   revalidatePath("/board");
   redirect("/tickets");
+}
+
+export async function sendReminderNow(_: FormState, form: FormData): Promise<FormState> {
+  const { session, repo } = await getContext();
+  if (!isAdmin(session)) return { error: "Only the office can email the GC." };
+  const id = s(form.get("id"), 64);
+  const r = await sendReminder(repo, session.company, id, "manual");
+  revalidatePath(`/tickets/${id}`);
+  return r.ok ? { ok: r.detail } : { error: r.detail };
+}
+
+export async function setRemindersPaused(form: FormData) {
+  const { session, repo } = await getContext();
+  if (!isAdmin(session)) throw new Error("Only the office can change follow-ups.");
+  const id = s(form.get("id"), 64);
+  await repo.setRemindersPaused(id, form.get("paused") === "1");
+  revalidatePath(`/tickets/${id}`);
 }

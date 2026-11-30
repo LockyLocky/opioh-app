@@ -133,6 +133,11 @@ export function buildSeedData(now = new Date()): SeedData {
       equipment_markup_pct: 10,
       material_tax_pct: 8.265,
       co_terms: "This change order covers only the work described above. Pricing is based on signed time and material tickets. Please sign and return to authorize billing.",
+      reminders_enabled: true,
+      reminder_first_days: 7,
+      reminder_repeat_days: 7,
+      reminder_max: 3,
+      reminder_reply_to: "",
     },
     laborRates, materials, equipment, projects, tickets,
   };

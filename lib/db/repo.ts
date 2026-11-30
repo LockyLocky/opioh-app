@@ -4,6 +4,15 @@ import type {
 
 export type CatalogItem = { labor: LaborRate; material: Material; equipment: Equipment };
 
+// Tables added after the first version. They all have id + company_id and are
+// read and written through the small generic calls at the bottom of Repo.
+export const TABLES = [
+  "ticket_reminders",
+] as const;
+export type TableName = (typeof TABLES)[number];
+export type Where = Record<string, string | number | boolean | null>;
+export type Row = { id: string } & Record<string, unknown>;
+
 // Everything the pages need from storage. Two versions exist: Supabase (real)
 // and an in-memory demo. Every call is already limited to the signed-in
 // person's company.
@@ -31,4 +40,15 @@ export interface Repo {
   listMembers(): Promise<Member[]>;
   addMember(m: { email: string; full_name: string; role: Role; password: string }): Promise<void>;
   updateMemberRole(userId: string, role: Role): Promise<void>;
+
+  setRemindersPaused(ticketId: string, paused: boolean): Promise<void>;
+
+  // Generic access to the add-on tables, always limited to this company.
+  // orderBy is a column name, with a leading "-" for newest/largest first.
+  list<T extends Row>(table: TableName, where?: Where, orderBy?: string): Promise<T[]>;
+  get<T extends Row>(table: TableName, id: string): Promise<T | null>;
+  insert(table: TableName, rows: Record<string, unknown>[]): Promise<string[]>;
+  update(table: TableName, id: string, patch: Record<string, unknown>): Promise<void>;
+  remove(table: TableName, id: string): Promise<void>;
+  removeWhere(table: TableName, where: Where): Promise<void>;
 }

@@ -2,7 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseAnonKey, supabaseUrl } from "./lib/supabase/env";
 
-const PUBLIC = ["/login", "/signup", "/auth", "/forgot-password"];
+// /api/cron checks its own secret.
+const PUBLIC = ["/login", "/signup", "/auth", "/forgot-password", "/api/cron"];
 
 export async function proxy(request: NextRequest) {
   // Demo mode has no logins.

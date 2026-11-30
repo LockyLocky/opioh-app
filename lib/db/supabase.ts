@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { priceTicket } from "../pricing.ts";
 import { statusTimestamps } from "./status.ts";
 import { supabaseAdmin } from "../supabase/admin.ts";
-import type { CatalogItem, Repo } from "./repo.ts";
+import type { CatalogItem, Repo, Row, TableName, Where } from "./repo.ts";
 import type {
   CatalogKind, Company, EquipmentLine, Member, LaborLine, MaterialLine, Project, SessionInfo, Ticket, TicketInput, TicketSummary,
 } from "../types.ts";
@@ -14,6 +14,8 @@ const BUCKET = "ticket-photos";
 const NUM = new Set([
   "labor_markup_pct", "material_markup_pct", "equipment_markup_pct", "material_tax_pct", "total",
   "reg_rate", "ot_rate", "dt_rate", "unit_cost", "rate", "workers", "reg_hours", "ot_hours", "dt_hours", "quantity",
+  // add-on tables
+  "amount",
 ]);
 function nums<T>(row: Record<string, unknown>): T {
   const out: Record<string, unknown> = { ...row };
@@ -24,6 +26,18 @@ function nums<T>(row: Record<string, unknown>): T {
 function check<T>(res: { data: T; error: { message: string } | null }): NonNullable<T> {
   if (res.error) throw new Error(res.error.message);
   return res.data as NonNullable<T>;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function applyWhere<Q extends { eq: (c: string, v: any) => Q; is: (c: string, v: null) => Q }>(q: Q, where: Where): Q {
+  for (const [k, v] of Object.entries(where)) q = v === null ? q.is(k, null) : q.eq(k, v);
+  return q;
+}
+
+function clean<T>(r: Record<string, unknown>): T {
+  const { company_id: _c, ...rest } = r;
+  void _c;
+  return nums<T>(rest);
 }
 
 export async function loadSupabaseSession(sb: SupabaseClient): Promise<SessionInfo | null> {
@@ -49,7 +63,7 @@ export function createSupabaseRepo(sb: SupabaseClient, session: SessionInfo): Re
   const companyId = session.company.id;
 
   const summaryCols =
-    "id, number, co_number, project_id, work_date, title, status, total, needs_pricing, created_at, signed_at, submitted_at, approved_at, billed_at, created_by_name, projects(name, gc_name)";
+    "id, number, co_number, project_id, work_date, title, status, total, needs_pricing, created_at, signed_at, submitted_at, approved_at, billed_at, created_by_name, reminders_paused, projects(name, gc_name)";
   const toSummary = (r: Record<string, unknown>): TicketSummary => {
     const p = r.projects as { name: string; gc_name: string } | null;
     const { projects: _p, ...rest } = r;
@@ -237,6 +251,38 @@ export function createSupabaseRepo(sb: SupabaseClient, session: SessionInfo): Re
       if (session.role === "foreman") throw new Error("Only owners and admins can change roles.");
       if (userId === session.userId) throw new Error("You can't change your own role.");
       check(await supabaseAdmin().from("company_members").update({ role }).eq("company_id", companyId).eq("user_id", userId));
+    },
+
+    async setRemindersPaused(ticketId, paused) {
+      check(await sb.from("tickets").update({ reminders_paused: paused }).eq("id", ticketId).eq("company_id", companyId));
+    },
+
+    async list<T extends Row>(table: TableName, where: Where = {}, orderBy?: string) {
+      let q = sb.from(table).select("*").eq("company_id", companyId);
+      q = applyWhere(q, where);
+      if (orderBy) q = q.order(orderBy.replace(/^-/, ""), { ascending: !orderBy.startsWith("-") });
+      const rows = check(await q) as Record<string, unknown>[];
+      return rows.map((r) => clean<T>(r));
+    },
+    async get<T extends Row>(table: TableName, id: string) {
+      const { data } = await sb.from(table).select("*").eq("company_id", companyId).eq("id", id).maybeSingle();
+      return data ? clean<T>(data) : null;
+    },
+    async insert(table, rows) {
+      if (!rows.length) return [];
+      const res = check(await sb.from(table).insert(rows.map((r) => ({ ...r, company_id: companyId }))).select("id"));
+      return (res as { id: string }[]).map((r) => r.id);
+    },
+    async update(table, id, patch) {
+      const { id: _i, company_id: _c, ...rest } = patch;
+      void _i; void _c;
+      check(await sb.from(table).update(rest).eq("company_id", companyId).eq("id", id));
+    },
+    async remove(table, id) {
+      check(await sb.from(table).delete().eq("company_id", companyId).eq("id", id));
+    },
+    async removeWhere(table, where) {
+      check(await applyWhere(sb.from(table).delete().eq("company_id", companyId), where));
     },
   };
 }

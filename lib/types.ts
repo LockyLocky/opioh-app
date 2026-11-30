@@ -16,6 +16,12 @@ export type Company = {
   equipment_markup_pct: number;
   material_tax_pct: number;
   co_terms: string;
+  // GC follow-up reminders
+  reminders_enabled: boolean;
+  reminder_first_days: number; // days after the change order is sent
+  reminder_repeat_days: number; // days between follow-ups
+  reminder_max: number; // stop after this many
+  reminder_reply_to: string; // replies go here; blank = the owner's email
 };
 
 export type LaborRate = {
@@ -120,6 +126,7 @@ export type TicketSummary = {
   approved_at: string | null;
   billed_at: string | null;
   created_by_name: string;
+  reminders_paused: boolean;
 };
 
 export type Photo = { id: string; url: string; caption: string };
@@ -141,4 +148,15 @@ export type SessionInfo = {
   fullName: string;
   role: Role;
   company: Company;
+};
+
+// One follow-up email to the GC about a change order waiting on approval.
+export type ReminderLog = {
+  id: string;
+  ticket_id: string;
+  sent_at: string;
+  to_email: string;
+  kind: "auto" | "manual";
+  status: "sent" | "failed";
+  detail: string;
 };

@@ -12,6 +12,11 @@ const n = (f: FormData, k: string) => {
   return Number.isFinite(x) && x >= 0 ? x : 0;
 };
 
+const int = (f: FormData, k: string, min: number, max: number, dflt: number) => {
+  const x = Math.round(Number(String(f.get(k) ?? "").trim()));
+  return Number.isFinite(x) && String(f.get(k) ?? "").trim() !== "" ? Math.min(max, Math.max(min, x)) : dflt;
+};
+
 async function adminContext() {
   const ctx = await getContext();
   if (!isAdmin(ctx.session)) throw new Error("Only owners and admins can change settings.");
@@ -27,6 +32,11 @@ export async function saveCompany(_: FormState, f: FormData): Promise<FormState>
     labor_markup_pct: n(f, "labor_markup_pct"), material_markup_pct: n(f, "material_markup_pct"),
     equipment_markup_pct: n(f, "equipment_markup_pct"), material_tax_pct: n(f, "material_tax_pct"),
     co_terms: s(f, "co_terms", 2000),
+    reminders_enabled: f.get("reminders_enabled") !== null,
+    reminder_first_days: int(f, "reminder_first_days", 1, 90, 7),
+    reminder_repeat_days: int(f, "reminder_repeat_days", 1, 90, 7),
+    reminder_max: int(f, "reminder_max", 1, 10, 3),
+    reminder_reply_to: s(f, "reminder_reply_to", 160),
   });
   revalidatePath("/", "layout");
   return { ok: "Saved. New tickets will use these markups; existing tickets keep theirs." };

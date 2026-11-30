@@ -10,6 +10,7 @@ import { createClient } from "@supabase/supabase-js";
 import { buildSeedData } from "../lib/seed-data.ts";
 import { priceTicket } from "../lib/pricing.ts";
 import { DEMO_SIGNATURE } from "../lib/demo-signature.ts";
+import { buildAddonSeed, resolveAddonSeedAsync } from "../lib/seed-addons.ts";
 
 const [email, password] = process.argv.slice(2);
 const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
@@ -54,6 +55,7 @@ const ids: Record<string, string[]> = {
 };
 const ref = (x: string | null) => (x ? ids[x[0]][Number(x.slice(1))] : null);
 
+const ticketIds: string[] = [];
 for (const t of s.tickets) {
   const markups = {
     labor_markup_pct: s.company.labor_markup_pct, material_markup_pct: s.company.material_markup_pct,
@@ -68,10 +70,15 @@ for (const t of s.tickets) {
     signed_at: t.signed_at, submitted_at: t.submitted_at, approved_at: t.approved_at, billed_at: t.billed_at,
     created_by: userId, created_by_name: t.created_by_name, created_at: t.created_at,
   }).select("id").single(), "ticket");
+  ticketIds.push(row.id);
   const base = (i: number) => ({ ticket_id: row.id, company_id: cid, position: i });
   if (t.labor.length) must(await sb.from("ticket_labor").insert(t.labor.map((l, i) => ({ ...base(i), ...l, labor_rate_id: ref(l.labor_rate_id) }))), "labor");
   if (t.materials.length) must(await sb.from("ticket_materials").insert(t.materials.map((l, i) => ({ ...base(i), ...l, material_id: ref(l.material_id) }))), "materials");
   if (t.equipment.length) must(await sb.from("ticket_equipment").insert(t.equipment.map((l, i) => ({ ...base(i), ...l, equipment_id: ref(l.equipment_id) }))), "equipment");
 }
+
+// Add-on features: reminders, daily reports, pay apps, job cost, lien waivers.
+await resolveAddonSeedAsync(buildAddonSeed(s), { ...ids, t: ticketIds }, async (table, rows) =>
+  must(await sb.from(table).insert(rows.map((r) => ({ ...r, company_id: cid }))).select("id"), table).map((r: { id: string }) => r.id));
 
 console.log(`Done. Sign in as ${email} to see "${s.company.name}" with ${s.tickets.length} sample tickets.`);
