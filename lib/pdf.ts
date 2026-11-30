@@ -17,7 +17,10 @@ const clean = (s: string) =>
     .replace(/[‘’]/g, "'").replace(/[“”″]/g, '"').replace(/[–—]/g, "-")
     .replace(/…/g, "...").replace(/[^\x0A\x20-\x7E\xA0-\xFF]/g, "");
 
-export async function buildChangeOrderPdf(t: Ticket, c: Company): Promise<Uint8Array> {
+// The job's contract sum before this change order, when the job has an accepted contract.
+export type ContractSumLine = { no: string; original: number; before: number };
+
+export async function buildChangeOrderPdf(t: Ticket, c: Company, sum?: ContractSumLine | null): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(`${coNo(t.co_number) || ticketNo(t.number)} ${t.title}`);
   doc.setAuthor(c.name);
@@ -143,6 +146,25 @@ export async function buildChangeOrderPdf(t: Ticket, c: Company): Promise<Uint8A
   right("TOTAL THIS CHANGE ORDER", R - 100, y, { size: 10, f: bold });
   right(money(price.total), R, y, { size: 12, f: bold, color: accent });
   y -= 30;
+
+  // Contract sum (the familiar G701 summary)
+  if (sum) {
+    const rows: [string, number][] = [
+      [`Original contract sum (${sum.no})`, sum.original],
+      ["Net change by previously approved change orders", sum.before],
+      ["Contract sum prior to this change order", sum.original + sum.before],
+      ["This change order", price.total],
+      ["New contract sum including this change order", sum.original + sum.before + price.total],
+    ];
+    ensure(rows.length * 13 + 20);
+    rows.forEach(([k, v], i) => {
+      const last = i === rows.length - 1;
+      right(k, R - 100, y, { size: 9, color: last ? ink : gray, f: last ? bold : font });
+      right(money(v), R, y, { size: 9, f: last ? bold : font });
+      y -= 13;
+    });
+    y -= 17;
+  }
 
   // Signatures
   ensure(130);

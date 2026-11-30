@@ -5,11 +5,30 @@ import { signTicket } from "@/app/(app)/tickets/actions";
 
 export function SignaturePad({ ticketId, defaultName }: { ticketId: string; defaultName: string }) {
   const [state, action, pending] = useActionState(signTicket, {});
+  const [dataUrl, setDataUrl] = useState("");
+
+  return (
+    <form action={action} className="space-y-4">
+      <input type="hidden" name="id" value={ticketId} />
+      <input type="hidden" name="signature" value={dataUrl} />
+      <div>
+        <label className="label" htmlFor="signer_name">Printed name</label>
+        <input id="signer_name" name="signer_name" className="input" defaultValue={defaultName} autoComplete="off" required />
+      </div>
+      <SignatureCanvas onChange={setDataUrl} />
+      {state.error && <p className="rounded-lg bg-bad-soft px-3 py-2 text-sm text-bad">{state.error}</p>}
+      <button className="btn-primary w-full py-3 text-base" disabled={pending || !dataUrl}>{pending ? "Saving..." : "Sign ticket"}</button>
+    </form>
+  );
+}
+
+// A box to sign in with a finger or mouse. Reports a PNG data URL, or "" when cleared.
+export function SignatureCanvas({ onChange }: { onChange: (dataUrl: string) => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const last = useRef<{ x: number; y: number } | null>(null);
-  const [hasInk, setHasInk] = useState(false);
-  const [dataUrl, setDataUrl] = useState("");
+  const report = useRef(onChange);
+  useEffect(() => { report.current = onChange; }, [onChange]);
 
   useEffect(() => {
     const c = canvasRef.current!;
@@ -28,8 +47,7 @@ export function SignaturePad({ ticketId, defaultName }: { ticketId: string; defa
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       ctx.strokeStyle = "#1a2b6d";
-      setHasInk(false);
-      setDataUrl("");
+      report.current("");
     };
     resize();
     window.addEventListener("resize", resize);
@@ -55,44 +73,32 @@ export function SignaturePad({ ticketId, defaultName }: { ticketId: string; defa
     ctx.lineTo(p.x, p.y);
     ctx.stroke();
     last.current = p;
-    setHasInk(true);
   };
   const up = () => {
     if (!drawing.current) return;
     drawing.current = false;
     last.current = null;
-    setDataUrl(exportPng(canvasRef.current!));
+    report.current(exportPng(canvasRef.current!));
   };
   const clear = () => {
     const c = canvasRef.current!;
     c.getContext("2d")!.clearRect(0, 0, c.width, c.height);
-    setHasInk(false);
-    setDataUrl("");
+    report.current("");
   };
 
   return (
-    <form action={action} className="space-y-4">
-      <input type="hidden" name="id" value={ticketId} />
-      <input type="hidden" name="signature" value={dataUrl} />
-      <div>
-        <label className="label" htmlFor="signer_name">Printed name</label>
-        <input id="signer_name" name="signer_name" className="input" defaultValue={defaultName} autoComplete="off" required />
+    <div>
+      <div className="mb-1 flex items-center justify-between">
+        <span className="label mb-0">Sign here</span>
+        <button type="button" onClick={clear} className="text-sm font-semibold text-brand">Clear</button>
       </div>
-      <div>
-        <div className="mb-1 flex items-center justify-between">
-          <span className="label mb-0">Sign here</span>
-          <button type="button" onClick={clear} className="text-sm font-semibold text-brand">Clear</button>
-        </div>
-        <canvas
-          ref={canvasRef}
-          className="h-44 w-full touch-none rounded-lg border-2 border-dashed border-line bg-white"
-          onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={up}
-          aria-label="Signature box"
-        />
-      </div>
-      {state.error && <p className="rounded-lg bg-bad-soft px-3 py-2 text-sm text-bad">{state.error}</p>}
-      <button className="btn-primary w-full py-3 text-base" disabled={pending || !hasInk}>{pending ? "Saving..." : "Sign ticket"}</button>
-    </form>
+      <canvas
+        ref={canvasRef}
+        className="h-44 w-full touch-none rounded-lg border-2 border-dashed border-line bg-white"
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={up}
+        aria-label="Signature box"
+      />
+    </div>
   );
 }
 

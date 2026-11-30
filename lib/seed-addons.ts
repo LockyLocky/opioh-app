@@ -9,6 +9,8 @@ import { TABLES, type TableName } from "./db/repo.ts";
 import type { SeedData } from "./seed-data.ts";
 import { priceTicket } from "./pricing.ts";
 import { computeProject, monthEnd, type PayApp, type PayAppLine, type SovLine } from "./payapp.ts";
+import { DEFAULT_PAYMENT_TERMS, DEFAULT_TERMS, contractPrice, scaleSov, type EstimateLine } from "./contracts.ts";
+import { DEMO_SIGNATURE } from "./demo-signature.ts";
 
 export type SeedRow = Record<string, unknown> & { _key?: string };
 export type AddonSeed = Partial<Record<TableName, SeedRow[]>>;
@@ -113,6 +115,7 @@ export function buildAddonSeed(s: SeedData, now = new Date()): AddonSeed {
     seed.project_contracts.push({
       project_id: `@p:${j.p}`, contract_amount: j.amount, retainage_pct: 5, contract_date: minus(monthEndAgo(4), 20),
       owner_name: j.owner, owner_address: s.projects[j.p].address, architect: "", billing_contact: s.projects[j.p].gc_contact_name,
+      contract_id: `@contracts:c${j.p}`,
     });
     j.sov.forEach(([item, desc, value], i) => seed.sov_lines!.push({ _key: `j${j.p}_${item}`, project_id: `@p:${j.p}`, position: i, item_no: item, description: desc, scheduled_value: value, ticket_id: null }));
     j.cos.forEach(([t], i) => seed.sov_lines!.push({ _key: `j${j.p}_co${t}`, project_id: `@p:${j.p}`, position: j.sov.length + i, item_no: coName(t), description: `Change order: ${s.tickets[t].title}`, scheduled_value: coTotal(t), ticket_id: `@t:${t}` }));
@@ -160,6 +163,94 @@ export function buildAddonSeed(s: SeedData, now = new Date()): AddonSeed {
       });
     }
   }
+
+  // Original contracts: the two older jobs were accepted (one signed online,
+  // one on the GC's own subcontract form), the warehouse proposal is waiting
+  // on the GC's signature, and the dental clinic bid is still a draft.
+  const LR = (i: number, hours: number): EstimateLine => ({ kind: "labor", ref_id: `@l:${i}`, description: s.laborRates[i].name, quantity: hours, unit: "hr", unit_cost: s.laborRates[i].cost_rate });
+  const MAT = (description: string, quantity: number, unit: string, unit_cost: number): EstimateLine => ({ kind: "material", ref_id: null, description, quantity, unit, unit_cost });
+  const EQ = (i: number, days: number): EstimateLine => ({ kind: "equipment", ref_id: `@e:${i}`, description: s.equipment[i].name, quantity: days, unit: s.equipment[i].unit, unit_cost: s.equipment[i].rate });
+  const OTH = (description: string, amount: number): EstimateLine => ({ kind: "other", ref_id: null, description, quantity: 1, unit: "lot", unit_cost: amount });
+  const tax = s.company.material_tax_pct;
+  const signer = { sub_signer_name: "Rita Castillo", sub_signer_title: "President" };
+  const commonExclusions = [
+    "Permit and plan check fees (billed at cost if requested)",
+    "Utility company charges, transformers and service work by NV Energy",
+    "Trenching, backfill and concrete in hard rock or caliche",
+    "Fire alarm, security and audio-visual systems",
+    "Patching and painting",
+    "Overtime and shift work unless listed above",
+    "Bonds (add 1.5% if required)",
+  ].join("\n");
+  const contractRow = (p: number, o: Record<string, unknown>): SeedRow => ({
+    _key: `c${p}`, project_id: `@p:${p}`, title: s.projects[p].name, project_name: s.projects[p].name, project_address: s.projects[p].address,
+    gc_name: s.projects[p].gc_name, gc_contact_name: s.projects[p].gc_contact_name, gc_contact_email: s.projects[p].gc_contact_email,
+    owner_name: "", owner_address: "", architect: "", inclusions: "", exclusions: commonExclusions, clarifications: "",
+    start_date: null, completion_date: null, schedule_notes: "", pricing: "lump_sum", lump_sum: 0, markup_pct: 12, material_tax_pct: tax,
+    estimate: [], sov: [], contract_amount: 0, retainage_pct: 5, payment_terms: DEFAULT_PAYMENT_TERMS(5), terms: DEFAULT_TERMS, valid_until: null,
+    ...signer, share_token: null, sent_at: null, viewed_at: null, accepted_at: null, declined_at: null, decline_reason: "",
+    gc_signer_name: "", gc_signer_title: "", gc_signer_email: "", gc_signature: null, accept_method: null, accept_ip: "", applied_at: null,
+    ...o,
+  });
+  const signedOn = (j: number) => minus(monthEndAgo(4), 22 - j);
+  const iso = (d: string, h = 17) => new Date(`${d}T${String(h).padStart(2, "0")}:00:00Z`).toISOString();
+  const sovOf = (j: Job) => j.sov.map(([item_no, description, amount]) => ({ item_no, description, amount }));
+  const warehouseEstimate = [
+    LR(0, 640), LR(1, 2240), LR(2, 960), LR(3, 160),
+    MAT("Switchgear, MDP and distribution panels (quote 25-311)", 1, "lot", 48000),
+    MAT("High-bay LED fixtures with sensors", 120, "ea", 265),
+    MAT("Conduit, wire, boxes and fittings", 1, "lot", 38500),
+    MAT("Dock and rack receptacles, devices and plates", 1, "lot", 6400),
+    EQ(1, 60), EQ(0, 80), EQ(4, 6),
+    OTH("Low voltage pathways (sub quote)", 9500),
+  ];
+  const warehouse = { pricing: "estimate", lump_sum: 0, markup_pct: 12, estimate: warehouseEstimate };
+  const warehousePrice = contractPrice({ ...warehouse, material_tax_pct: tax } as Parameters<typeof contractPrice>[0]);
+  const dentalEstimate = [LR(0, 180), LR(1, 620), LR(2, 340), LR(3, 90), MAT("Panels, lighting package and devices", 1, "lot", 41200), MAT("Conduit, wire and fittings", 1, "lot", 14800), EQ(0, 20), OTH("Permit and inspections", 1850)];
+  const dentalPrice = contractPrice({ pricing: "estimate", lump_sum: 0, markup_pct: 15, estimate: dentalEstimate, material_tax_pct: tax });
+  seed.contracts = [
+    contractRow(0, {
+      number: 1001, status: "accepted", scope: "Complete electrical for the 3rd floor tenant improvement per plans E0.1-E4.2 dated 6/12 and Addendum 1: power, lighting and controls, branch circuits from new panels 3LA and 3LB, and low voltage pathways.",
+      inclusions: "Feeders from existing house panel to new panels 3LA and 3LB\nLighting and occupancy controls per plans\nBranch circuits, devices and plates\nLow voltage pathways: boxes, rings and conduit stubs to ceiling\nTesting, labeling and as-builts",
+      owner_name: jobs[0].owner, owner_address: s.projects[0].address, pricing: "lump_sum", lump_sum: jobs[0].amount, contract_amount: jobs[0].amount,
+      estimate: [LR(0, 520), LR(1, 1300), LR(2, 780), MAT("Gear, panels and transformer", 1, "lot", 18000), MAT("Lighting package", 1, "lot", 16500), MAT("Conduit, wire and devices", 1, "lot", 9800), EQ(0, 30), OTH("Fire alarm coordination allowance", 3000)],
+      sov: sovOf(jobs[0]), start_date: signedOn(0), valid_until: minus(signedOn(0), -30),
+      share_token: "sample-p1001", sent_at: iso(minus(signedOn(0), 6)), viewed_at: iso(minus(signedOn(0), 5)), accepted_at: iso(signedOn(0), 21),
+      gc_signer_name: s.projects[0].gc_contact_name, gc_signer_title: "Project Manager", gc_signer_email: s.projects[0].gc_contact_email,
+      gc_signature: DEMO_SIGNATURE, accept_method: "online", accept_ip: "", applied_at: iso(signedOn(0), 21), created_at: iso(minus(signedOn(0), 9)),
+    }),
+    contractRow(1, {
+      number: 1002, status: "accepted", scope: "Electrical for Phase 2 (units 2A-3H, corridors, common areas and garage) per plans E-series dated 5/30 and the GC's bid package 26-00.",
+      inclusions: "Unit rough-in and trim\nCorridor, stair and common area lighting\nFeeders and meter bank\nGarage lighting\nSmoke detector wiring (devices by others)",
+      clarifications: "Signed on Tallgrass & Finch's subcontract form; this proposal is Exhibit B to it.",
+      owner_name: jobs[1].owner, owner_address: s.projects[1].address, pricing: "lump_sum", lump_sum: jobs[1].amount, contract_amount: jobs[1].amount,
+      sov: sovOf(jobs[1]), start_date: signedOn(1), share_token: "sample-p1002", sent_at: iso(minus(signedOn(1), 10)), accepted_at: iso(signedOn(1), 12),
+      gc_signer_name: s.projects[1].gc_contact_name, gc_signer_title: "Senior PM", accept_method: "paper", applied_at: iso(signedOn(1), 18), created_at: iso(minus(signedOn(1), 14)),
+    }),
+    contractRow(2, {
+      number: 1003, status: "sent", title: "Bramblewood Logistics Center, Bldg C: base building electrical",
+      scope: "Base building electrical for Building C (186,000 sf tilt-up warehouse) per plans E1.0-E6.1 dated 9/18: service and distribution, warehouse high-bay lighting, dock door power, office shell power and lighting, and site lighting bases.",
+      inclusions: "Service entrance section and distribution panels\n120 high-bay LED fixtures with occupancy sensors\nPower to 18 dock doors and levelers\nRack receptacles along north and south walls\nOffice shell power and lighting\nLow voltage pathways (sub)",
+      clarifications: "Based on one mobilization and a continuous 14-week duration.\nOwner-furnished fixtures, if any, will be installed at our labor rates.",
+      schedule_notes: "Approximately 14 weeks on site, starting when the roof deck is complete.", owner_name: "Bramblewood Industrial Partners LLC", owner_address: s.projects[2].address,
+      ...warehouse, contract_amount: warehousePrice,
+      sov: scaleSov([
+        { item_no: "1", description: "Mobilization and submittals", amount: 3 }, { item_no: "2", description: "Underground and site", amount: 10 },
+        { item_no: "3", description: "Service and distribution", amount: 24 }, { item_no: "4", description: "Warehouse lighting", amount: 30 },
+        { item_no: "5", description: "Dock and rack power", amount: 18 }, { item_no: "6", description: "Office shell", amount: 10 },
+        { item_no: "7", description: "Low voltage pathways", amount: 3 }, { item_no: "8", description: "Testing and closeout", amount: 2 },
+      ], warehousePrice),
+      start_date: ago(2).slice(0, 10), completion_date: minus(ago(2).slice(0, 10), -98), valid_until: minus(ago(4).slice(0, 10), -30),
+      share_token: "sample-p1003", sent_at: ago(4, 9), viewed_at: ago(3, 14), created_at: ago(8),
+    }),
+    contractRow(3, {
+      number: 1004, status: "draft", scope: "Complete electrical for the new 6,800 sf dental clinic per plans E0.1-E3.4 dated 11/4.",
+      inclusions: "Service and panels\nLighting and controls\nPower to dental equipment (connections only, equipment by owner)\nLow voltage pathways", pricing: "estimate", markup_pct: 15,
+      estimate: dentalEstimate, contract_amount: dentalPrice,
+      sov: scaleSov([{ item_no: "1", description: "Rough-in", amount: 60 }, { item_no: "2", description: "Gear and feeders", amount: 20 }, { item_no: "3", description: "Trim and closeout", amount: 20 }], dentalPrice),
+      valid_until: minus(ago(0).slice(0, 10), -30), created_at: ago(1),
+    }),
+  ];
 
   // Job cost: budgets from the estimate and costs logged against each job.
   seed.project_budgets = [

@@ -6,6 +6,8 @@ import { CATEGORIES, CATEGORY_LABEL, STATUS_LABEL } from "@/lib/jobcost";
 import { ActionForm } from "@/components/ActionForm";
 import { money, num, shortDate } from "@/lib/format";
 import { addCostEntry, deleteCostEntry, saveBudget } from "../actions";
+import { listContractsSafe } from "@/lib/contracts-store";
+import { contractNo } from "@/lib/contracts";
 
 export const metadata = { title: "Job cost" };
 
@@ -17,7 +19,8 @@ export default async function ProjectJobCostPage({ params }: { params: Promise<{
   if (!isAdmin(session)) return <p className="text-sm text-muted">Only owners and admins can see job cost.</p>;
   const project = (await repo.listProjects()).find((p) => p.id === projectId);
   if (!project) notFound();
-  const jc = await loadJobCost(repo, projectId);
+  const [jc, contracts] = await Promise.all([loadJobCost(repo, projectId), listContractsSafe(repo)]);
+  const estimated = contracts.find((c) => c.project_id === projectId && c.status === "accepted" && c.estimate.length > 0);
   const b = jc.budget;
   const [label, style] = STATUS_LABEL[jc.status];
   const maxWeek = Math.max(1, ...jc.weekly.map((w) => w.hours));
@@ -96,6 +99,7 @@ export default async function ProjectJobCostPage({ params }: { params: Promise<{
         <section className="card p-4 sm:p-5">
           <h2 className="mb-1 font-bold">Budget</h2>
           <p className="mb-3 text-sm text-muted">From your estimate for this job, at cost (before overhead and profit).</p>
+          {estimated && <p className="mb-3 text-sm">The estimate on <Link href={`/contracts/${estimated.id}`} className="font-semibold text-brand underline">contract {contractNo(estimated.number)}</Link> {b ? "is where this budget comes from. You can adjust it here." : "can fill this in from the contract page."}</p>}
           <ActionForm action={saveBudget} submitLabel="Save budget">
             <input type="hidden" name="project_id" value={projectId} />
             <div className="grid grid-cols-2 gap-3">

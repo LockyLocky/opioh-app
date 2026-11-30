@@ -9,6 +9,8 @@ import { PhotoUploader } from "@/components/PhotoUploader";
 import { coNo, daysSince, money, num, shortDate, ticketNo } from "@/lib/format";
 import { equipmentLineTotal, laborLineTotal, materialLineTotal, priceTicket } from "@/lib/pricing";
 import { NEXT_STEP, PREV_STATUS, STAGE_LABEL } from "@/lib/stages";
+import { listContractsSafe } from "@/lib/contracts-store";
+import { contractNo } from "@/lib/contracts";
 import type { Company, ReminderLog, Status, Ticket } from "@/lib/types";
 
 export const metadata = { title: "Ticket" };
@@ -25,6 +27,16 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
   const prev = PREV_STATUS[t.status];
   const canEdit = t.status === "draft" || (admin && (t.status === "signed" || t.status === "submitted"));
   const reminders = admin ? await repo.list<ReminderLog>("ticket_reminders", { ticket_id: t.id }, "sent_at") : [];
+  // Where this change order puts the contract sum (owners and admins only: it's prices).
+  let sum: { id: string; no: string; original: number; before: number } | null = null;
+  if (admin && t.status !== "draft") {
+    const [contracts, all] = await Promise.all([listContractsSafe(repo), repo.listTickets()]);
+    const k = contracts.find((c) => c.project_id === t.project_id && c.status === "accepted");
+    if (k) {
+      const others = all.filter((x) => x.project_id === t.project_id && x.id !== t.id && (x.status === "approved" || x.status === "billed") && (x.co_number ?? 0) < (t.co_number ?? Infinity));
+      sum = { id: k.id, no: contractNo(k.number), original: k.contract_amount, before: others.reduce((s, x) => s + x.total, 0) };
+    }
+  }
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
@@ -47,6 +59,13 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
         </div>
         {admin && <p className="text-2xl font-bold tabular-nums">{money(price.total)}</p>}
       </div>
+
+      {sum && (
+        <p className="rounded-lg bg-paper px-3 py-2 text-sm text-muted">
+          <Link href={`/contracts/${sum.id}`} className="font-semibold text-ink hover:text-brand">Contract {sum.no}</Link>: original {money(sum.original)}
+          {sum.before > 0 && <> + earlier change orders {money(sum.before)}</>} + this one {money(price.total)} = <b className="text-ink">{money(sum.original + sum.before + price.total)}</b>
+        </p>
+      )}
 
       {/* Main next step, big on a phone */}
       <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">

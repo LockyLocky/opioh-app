@@ -61,6 +61,7 @@ function build(): Store {
   const tables = Object.fromEntries(TABLES.map((t) => [t, [] as Row[]])) as Record<TableName, Row[]>;
   const baseIds: Record<string, string[]> = {
     t: tickets.map((t) => t.id), p: projects.map((p) => p.id), l: labor.map((l) => l.id),
+    m: material.map((m) => m.id), e: equipment.map((e) => e.id),
   };
   resolveAddonSeed(buildAddonSeed(s), baseIds, (table, rows) => {
     const withIds = rows.map((r) => ({ ...r, id: id() }) as Row);

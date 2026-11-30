@@ -7,6 +7,7 @@ export type OnboardingFacts = {
   laborRates: number;
   materials: number;
   projects: number;
+  contracts: number; // original contracts accepted by a GC
   foremen: number;
   tickets: number;
   signed: number;
@@ -39,6 +40,7 @@ export function onboardingSteps(f: OnboardingFacts): Step[] {
     { key: "company", group: setup, title: "Add your company details and markups", why: "Your name, address and license number go on every change order, and your markups price every ticket.", href: "/settings", cta: "Open settings", done: f.companyDetails },
     { key: "pricebook", group: setup, title: "Load your price book", why: "Add at least one labor rate and one material. Tickets are priced from these automatically.", href: "/settings/rates", cta: "Open price book", done: f.laborRates > 0 && f.materials > 0 },
     { key: "project", group: setup, title: "Add a job", why: "Each job has its GC and the GC contact who gets the change orders.", href: "/projects", cta: "Add a job", done: f.projects > 0 },
+    { key: "contract", group: setup, title: "Build an original contract and send it to the GC", why: "Scope, inclusions and exclusions, a price from your estimate, schedule of values and retainage. The GC signs online, and the job is set up for pay apps and job cost.", href: "/contracts", cta: "Open contracts", done: f.contracts > 0 },
     { key: "team", group: setup, title: "Add a foreman", why: "Foremen log tickets on their phone and never see your prices.", href: "/settings/team", cta: "Add a foreman", done: f.foremen > 0 },
     { key: "ticket", group: first, title: "Log a T&M ticket", why: "Crew hours, materials and equipment for extra work. Takes about a minute on a phone.", href: "/tickets/new", cta: "New ticket", done: f.tickets > 0 },
     { key: "sign", group: first, title: "Get the GC's signature on screen", why: "Open the ticket and tap Get signature. The super signs on your phone; they see quantities, not dollars.", href: "/tickets", cta: "Open tickets", done: f.signed > 0 },

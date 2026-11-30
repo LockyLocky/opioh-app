@@ -11,6 +11,7 @@ const I = {
   plus: "M12 5v14M5 12h14",
   projects: "M3 21V8l9-5 9 5v13M9 21v-7h6v7",
   billing: "M3 6h18v12H3zM3 10h18M7 15h4",
+  contracts: "M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6",
   more: "M5 12h.01M12 12h.01M19 12h.01",
   reports: "M8 3h8v3H8zM6 5H4v16h16V5h-2M8 11h8M8 15h6",
   settings: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
@@ -23,6 +24,7 @@ const TOP: Item[] = [
   { href: "/tickets", label: "Tickets", icon: I.tickets },
   { href: "/reports", label: "Daily reports", icon: I.reports },
   { href: "/projects", label: "Projects", icon: I.projects },
+  { href: "/contracts", label: "Contracts", icon: I.contracts, admin: true },
   { href: "/billing", label: "Billing", icon: I.billing, admin: true, also: BILLING },
   { href: "/settings", label: "Settings", icon: I.settings, also: ["/subscribe", "/start"] },
 ];
@@ -32,7 +34,7 @@ const BOTTOM: Item[] = [
   { href: "/tickets", label: "Tickets", icon: I.tickets },
   { href: "/tickets/new", label: "New", icon: I.plus, primary: true },
   { href: "/reports", label: "Reports", icon: I.reports },
-  { href: "/more", label: "More", icon: I.more, also: ["/settings", "/projects", "/subscribe", "/start", ...BILLING] },
+  { href: "/more", label: "More", icon: I.more, also: ["/settings", "/projects", "/contracts", "/subscribe", "/start", ...BILLING] },
 ];
 
 function active(path: string, i: Item) {
