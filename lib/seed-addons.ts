@@ -7,6 +7,8 @@
 
 import { TABLES, type TableName } from "./db/repo.ts";
 import type { SeedData } from "./seed-data.ts";
+import { priceTicket } from "./pricing.ts";
+import { computeProject, monthEnd, type PayApp, type PayAppLine, type SovLine } from "./payapp.ts";
 
 export type SeedRow = Record<string, unknown> & { _key?: string };
 export type AddonSeed = Partial<Record<TableName, SeedRow[]>>;
@@ -69,6 +71,71 @@ export function buildAddonSeed(s: SeedData, now = new Date()): AddonSeed {
   }
   seed.daily_reports = reports;
   seed.daily_report_crew = crew;
+
+  // Pay applications on the first two jobs. The third is left for you to set up.
+  const markups = { labor_markup_pct: s.company.labor_markup_pct, material_markup_pct: s.company.material_markup_pct, equipment_markup_pct: s.company.equipment_markup_pct, material_tax_pct: s.company.material_tax_pct };
+  const coTotal = (t: number) => priceTicket(s.tickets[t], markups).total;
+  const coName = (t: number) => `CO-${String(s.tickets[t].co_number).padStart(3, "0")}`;
+  const monthEndAgo = (months: number) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - months, 15);
+    return monthEnd(d.toISOString().slice(0, 10));
+  };
+  const minus = (iso: string, days: number) => new Date(new Date(iso + "T12:00:00").getTime() - days * day).toISOString().slice(0, 10);
+  type Job = { p: number; amount: number; owner: string; sov: [string, string, number][]; cos: [number, number][]; apps: { months: number; status: string; lines: Record<string, [number, number?]> }[] };
+  const jobs: Job[] = [
+    {
+      p: 0, amount: 248500, owner: "Meadowood Health Partners LLC",
+      sov: [["1", "Mobilization and submittals", 12000], ["2", "Underground and site", 18500], ["3", "Branch rough-in", 86000], ["4", "Feeders and panels", 42000], ["5", "Lighting and controls", 52000], ["6", "Low voltage pathways", 14000], ["7", "Trim and devices", 18000], ["8", "Testing and closeout", 6000]],
+      cos: [[0, 2]], // CO-001 first billed on application 2
+      apps: [
+        { months: 2, status: "paid", lines: { "1": [12000], "2": [18500], "3": [25800], "4": [8000] } },
+        { months: 1, status: "submitted", lines: { "3": [34400], "4": [12600], "5": [10400, 9000], "6": [2800], co0: [coTotal(0)] } },
+      ],
+    },
+    {
+      p: 1, amount: 412000, owner: "Midtown Lofts Owner LLC",
+      sov: [["1", "Mobilization and submittals", 15000], ["2", "Unit rough-in", 168000], ["3", "Common area and corridors", 64000], ["4", "Feeders and meter bank", 92000], ["5", "Fixtures and trim", 58000], ["6", "Garage", 15000]],
+      cos: [[1, 3]],
+      apps: [
+        { months: 3, status: "paid", lines: { "1": [15000], "2": [42000], "4": [23000] } },
+        { months: 2, status: "paid", lines: { "2": [58800], "3": [12800], "4": [27600, 14000] } },
+        { months: 1, status: "submitted", lines: { "2": [33600], "3": [19200], "4": [18400], "5": [5800], co1: [coTotal(1)] } },
+      ],
+    },
+  ];
+  seed.project_contracts = [];
+  seed.sov_lines = [];
+  seed.pay_apps = [];
+  seed.pay_app_lines = [];
+  for (const j of jobs) {
+    seed.project_contracts.push({
+      project_id: `@p:${j.p}`, contract_amount: j.amount, retainage_pct: 5, contract_date: minus(monthEndAgo(4), 20),
+      owner_name: j.owner, owner_address: s.projects[j.p].address, architect: "", billing_contact: s.projects[j.p].gc_contact_name,
+    });
+    j.sov.forEach(([item, desc, value], i) => seed.sov_lines!.push({ _key: `j${j.p}_${item}`, project_id: `@p:${j.p}`, position: i, item_no: item, description: desc, scheduled_value: value, ticket_id: null }));
+    j.cos.forEach(([t], i) => seed.sov_lines!.push({ _key: `j${j.p}_co${t}`, project_id: `@p:${j.p}`, position: j.sov.length + i, item_no: coName(t), description: `Change order: ${s.tickets[t].title}`, scheduled_value: coTotal(t), ticket_id: `@t:${t}` }));
+    j.apps.forEach((a, n) => {
+      const key = `j${j.p}_a${n + 1}`;
+      const end = monthEndAgo(a.months);
+      seed.pay_apps!.push({
+        _key: key, project_id: `@p:${j.p}`, number: n + 1, period_to: end, application_date: minus(end, 5), status: a.status, retainage_pct: 5, notes: "",
+        submitted_at: new Date(minus(end, 4) + "T17:00:00Z").toISOString(), paid_at: a.status === "paid" ? minus(end, -38) : null, amount_paid: null,
+      });
+      const lineKeys = [...j.sov.map(([item]) => item), ...j.cos.filter(([, first]) => first <= n + 1).map(([t]) => `co${t}`)];
+      for (const k of lineKeys) {
+        const [thisPeriod, stored] = a.lines[k] ?? [0, 0];
+        seed.pay_app_lines!.push({ pay_app_id: `@pay_apps:${key}`, sov_line_id: `@sov_lines:j${j.p}_${k}`, this_period: thisPeriod, stored: stored ?? 0 });
+      }
+    });
+    // Paid applications were paid in full.
+    const mySov = seed.sov_lines!.filter((r) => r.project_id === `@p:${j.p}`).map((r) => ({ ...r, id: r._key }) as unknown as SovLine);
+    const myApps = seed.pay_apps!.filter((r) => r.project_id === `@p:${j.p}`).map((r) => ({ ...r, id: `@pay_apps:${r._key}` }) as unknown as PayApp);
+    const myLines = seed.pay_app_lines!.filter((l) => myApps.some((a) => a.id === l.pay_app_id))
+      .map((l) => ({ ...l, sov_line_id: String(l.sov_line_id).replace("@sov_lines:", "") }) as unknown as PayAppLine);
+    for (const x of computeProject(j.amount, mySov, myApps, myLines)) {
+      if (x.app.status === "paid") seed.pay_apps!.find((r) => `@pay_apps:${r._key}` === x.app.id)!.amount_paid = x.currentDue;
+    }
+  }
 
   return seed;
 }

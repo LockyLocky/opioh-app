@@ -150,3 +150,71 @@ select public.check_ref('daily_reports', 'projects', 'project_id');
 select public.check_ref('daily_report_crew', 'daily_reports', 'report_id');
 select public.check_ref('daily_report_crew', 'labor_rates', 'labor_rate_id');
 select public.check_ref('daily_report_photos', 'daily_reports', 'report_id');
+
+-- ================= 4. Pay applications and retainage =================
+-- Admin-only: contract amounts and billing.
+
+create table if not exists public.project_contracts (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references public.companies(id) on delete cascade,
+  project_id uuid not null references public.projects(id) on delete cascade,
+  contract_amount numeric(14,2) not null default 0,
+  retainage_pct numeric(6,3) not null default 5,
+  contract_date date,
+  owner_name text not null default '',
+  owner_address text not null default '',
+  architect text not null default '',
+  billing_contact text not null default '',
+  unique (project_id)
+);
+
+-- Schedule of values. Approved change orders are added as lines with ticket_id set.
+create table if not exists public.sov_lines (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references public.companies(id) on delete cascade,
+  project_id uuid not null references public.projects(id) on delete cascade,
+  position integer not null default 0,
+  item_no text not null default '',
+  description text not null default '',
+  scheduled_value numeric(14,2) not null default 0,
+  ticket_id uuid references public.tickets(id) on delete set null
+);
+create index if not exists sov_lines_project on public.sov_lines (project_id);
+
+create table if not exists public.pay_apps (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references public.companies(id) on delete cascade,
+  project_id uuid not null references public.projects(id) on delete cascade,
+  number integer not null,
+  period_to date not null,
+  application_date date not null default current_date,
+  status text not null default 'draft' check (status in ('draft','submitted','paid')),
+  retainage_pct numeric(6,3) not null default 5,
+  notes text not null default '',
+  submitted_at timestamptz,
+  paid_at date,
+  amount_paid numeric(14,2),
+  unique (project_id, number)
+);
+
+create table if not exists public.pay_app_lines (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references public.companies(id) on delete cascade,
+  pay_app_id uuid not null references public.pay_apps(id) on delete cascade,
+  sov_line_id uuid not null references public.sov_lines(id) on delete cascade,
+  this_period numeric(14,2) not null default 0,
+  stored numeric(14,2) not null default 0,
+  unique (pay_app_id, sov_line_id)
+);
+create index if not exists pay_app_lines_app on public.pay_app_lines (pay_app_id);
+
+select public.add_admin_policies('project_contracts');
+select public.add_admin_policies('sov_lines');
+select public.add_admin_policies('pay_apps');
+select public.add_admin_policies('pay_app_lines');
+select public.check_ref('project_contracts', 'projects', 'project_id');
+select public.check_ref('sov_lines', 'projects', 'project_id');
+select public.check_ref('sov_lines', 'tickets', 'ticket_id');
+select public.check_ref('pay_apps', 'projects', 'project_id');
+select public.check_ref('pay_app_lines', 'pay_apps', 'pay_app_id');
+select public.check_ref('pay_app_lines', 'sov_lines', 'sov_line_id');

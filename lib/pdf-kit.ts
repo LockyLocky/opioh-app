@@ -49,7 +49,9 @@ export class Pdf {
   get right() { return this.W - this.M; }
   get width() { return this.W - 2 * this.M; }
 
-  addPage() {
+  // Pass a size to switch orientation from this page on.
+  addPage(orientation?: "portrait" | "landscape") {
+    if (orientation) [this.W, this.H] = orientation === "landscape" ? [792, 612] : [612, 792];
     this.page = this.doc.addPage([this.W, this.H]);
     this.y = this.H - this.M;
   }
@@ -164,7 +166,7 @@ export class Pdf {
     const pages = this.doc.getPages();
     pages.forEach((pg, i) => {
       const s = clean(`${label}  |  Page ${i + 1} of ${pages.length}`);
-      pg.drawText(s, { x: this.W - this.M - this.font.widthOfTextAtSize(s, 7.5), y: 24, size: 7.5, font: this.font, color: COLORS.gray });
+      pg.drawText(s, { x: pg.getWidth() - this.M - this.font.widthOfTextAtSize(s, 7.5), y: 24, size: 7.5, font: this.font, color: COLORS.gray });
     });
   }
 

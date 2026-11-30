@@ -1,16 +1,25 @@
 import Link from "next/link";
 import { getContext, isAdmin } from "@/lib/db";
 import { money } from "@/lib/format";
+import { loadAllBilling } from "@/lib/payapps-store";
 
 export const metadata = { title: "Billing" };
 
 export default async function BillingPage() {
   const { session, repo } = await getContext();
   if (!isAdmin(session)) return <p className="text-sm text-muted">Only owners and admins can see billing.</p>;
-  const tickets = await repo.listTickets();
+  const [tickets, billing] = await Promise.all([repo.listTickets(), loadAllBilling(repo)]);
+  const latest = billing.map((b) => b.computed[b.computed.length - 1]).filter(Boolean);
+  const held = latest.reduce((s, x) => s + x.retainage, 0);
+  const unpaid = billing.flatMap((b) => b.computed).filter((x) => x.app.status === "submitted").reduce((s, x) => s + x.currentDue, 0);
   const toExport = tickets.filter((t) => t.status === "approved" && !t.exported_at);
 
   const cards = [
+    {
+      href: "/pay-apps", title: "Pay applications",
+      body: "Monthly G702 / G703 billing with approved change orders folded in, and retainage tracked.",
+      stat: `${money(unpaid)} billed, not paid · ${money(held)} retainage held`,
+    },
     {
       href: "/export", title: "Export to accounting",
       body: "Download approved change orders for QuickBooks, Sage or Foundation.",
