@@ -2,6 +2,7 @@ import "server-only";
 import { createSupabaseServer } from "../supabase/server.ts";
 import { supabaseAdmin } from "../supabase/admin.ts";
 import { isDemo } from "./index.ts";
+import { stripe } from "../stripe.ts";
 
 export type Check = { name: string; ok: boolean; detail: string };
 
@@ -30,5 +31,27 @@ export async function runSetupChecks(companyId: string): Promise<Check[]> {
   out.push(process.env.CRON_SECRET
     ? { name: "Morning follow-up run", ok: true, detail: "CRON_SECRET is set, so the weekday run can start." }
     : { name: "Morning follow-up run", ok: false, detail: "Add CRON_SECRET in Vercel so the weekday follow-up run can start." });
+
+  // Subscriptions (README step 6).
+  const key = process.env.STRIPE_SECRET_KEY?.trim(), price = process.env.STRIPE_PRICE_ID?.trim();
+  if (!key || !price) {
+    out.push({ name: "Subscriptions", ok: false, detail: "Stripe isn't set up, so there's no paywall: every company has full access. Add STRIPE_SECRET_KEY and STRIPE_PRICE_ID in Vercel to turn it on." });
+  } else {
+    try {
+      const p = await stripe.getPrice(price);
+      out.push({ name: "Subscriptions", ok: true, detail: `Stripe key and price work (${key.startsWith("sk_test") ? "test mode" : "live"}, ${p.id}).` });
+    } catch (e) {
+      out.push({ name: "Subscriptions", ok: false, detail: `Stripe rejected the key or price (${e instanceof Error ? e.message : "unknown error"}).` });
+    }
+    out.push(process.env.STRIPE_WEBHOOK_SECRET?.trim()
+      ? { name: "Stripe webhook", ok: true, detail: "STRIPE_WEBHOOK_SECRET is set." }
+      : { name: "Stripe webhook", ok: false, detail: "Add STRIPE_WEBHOOK_SECRET in Vercel, or payments made after checkout (renewals, cancellations) won't be recorded." });
+  }
+  if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    const { error } = await supabaseAdmin().from("companies").select("billing_status").eq("id", companyId).maybeSingle();
+    out.push(error
+      ? { name: "Subscription database update", ok: false, detail: "Run supabase/migrations/0004_billing.sql in the Supabase SQL Editor (README step 6)." }
+      : { name: "Subscription database update", ok: true, detail: "0004_billing.sql has been run." });
+  }
   return out;
 }

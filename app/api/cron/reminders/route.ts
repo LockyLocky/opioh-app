@@ -4,6 +4,7 @@ import { createDemoRepo, demoSession } from "@/lib/db/demo";
 import { createSupabaseRepo } from "@/lib/db/supabase";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { runDueReminders } from "@/lib/reminders-run";
+import { paywallOn, WRITABLE } from "@/lib/billing";
 import type { Company, SessionInfo } from "@/lib/types";
 
 // Runs once a weekday morning (see vercel.json). Vercel sends
@@ -20,7 +21,10 @@ export async function GET(req: Request) {
   }
 
   const admin = supabaseAdmin();
-  const { data: companies, error } = await admin.from("companies").select("*").eq("reminders_enabled", true);
+  let q = admin.from("companies").select("*").eq("reminders_enabled", true);
+  // Only companies with a live subscription get follow-ups sent.
+  if (paywallOn()) q = q.in("billing_status", [...WRITABLE]);
+  const { data: companies, error } = await q;
   if (error) return Response.json({ error: error.message }, { status: 500 });
   const results: Record<string, unknown> = {};
   for (const raw of companies ?? []) {
@@ -30,7 +34,10 @@ export async function GET(req: Request) {
       equipment_markup_pct: Number(raw.equipment_markup_pct), material_tax_pct: Number(raw.material_tax_pct),
     } as Company;
     // The service key skips row-level security; the repo still filters every query to this one company.
-    const session: SessionInfo = { userId: "", email: "", fullName: "Opioh follow-ups", role: "owner", company };
+    const session: SessionInfo = {
+      userId: "", email: "", fullName: "Opioh follow-ups", role: "owner", company, access: "full",
+      billing: { companyId: company.id, companyName: company.name, status: "active", hasCustomer: false, periodEnd: null, cancelAtPeriodEnd: false, onboarding: {} },
+    };
     try {
       results[company.id] = await runDueReminders(createSupabaseRepo(admin, session), company);
     } catch (e) {

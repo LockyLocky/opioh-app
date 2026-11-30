@@ -1,3 +1,5 @@
+import type { Access, Billing } from "./billing.ts";
+
 // Shared shapes for the whole app. Money is stored in dollars with cents (numeric(12,2)).
 
 export type Role = "owner" | "admin" | "foreman";
@@ -154,7 +156,10 @@ export type SessionInfo = {
   email: string;
   fullName: string;
   role: Role;
+  // The company on screen. While previewing, that's the sample company, not theirs.
   company: Company;
+  access: Access;
+  billing: Billing;
 };
 
 // One follow-up email to the GC about a change order waiting on approval.

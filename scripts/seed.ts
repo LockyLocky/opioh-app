@@ -43,6 +43,9 @@ else {
 
 const company = must(await sb.from("companies").insert(s.company).select("id").single(), "company");
 const cid = company.id as string;
+// Free access, so the sample login can click around and change things.
+// (Fails quietly if 0004_billing.sql hasn't been run yet.)
+await sb.from("companies").update({ billing_status: "comp" }).eq("id", cid);
 must(await sb.from("company_members").insert({ company_id: cid, user_id: userId, email, full_name: "Demo Owner", role: "owner" }), "member");
 
 const ins = async (table: string, rows: object[]) =>

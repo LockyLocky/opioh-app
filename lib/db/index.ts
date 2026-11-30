@@ -3,7 +3,9 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createSupabaseServer } from "../supabase/server.ts";
 import { createSupabaseRepo, loadSupabaseSession } from "./supabase.ts";
-import { createDemoRepo, demoSession } from "./demo.ts";
+import { createDemoRepo, demoCompany, demoSession } from "./demo.ts";
+import { readOnlyRepo } from "./readonly.ts";
+import { accessFor, paywallOn } from "../billing.ts";
 import type { Repo } from "./repo.ts";
 import type { SessionInfo } from "../types.ts";
 
@@ -43,7 +45,21 @@ export async function getContext(): Promise<{ session: SessionInfo; repo: Repo }
     // No company and no name to make one from: let them set it up themselves.
     if (!session) redirect("/no-company");
   }
-  return { session, repo: createSupabaseRepo(sb, session) };
+  const access = accessFor(session.billing.status, paywallOn());
+  // Never paid: show the sample company from memory. Nothing they do there
+  // reaches the database, and every write sends them to the subscribe page.
+  if (access === "preview") {
+    return {
+      session: { ...session, access, company: demoCompany() },
+      repo: readOnlyRepo(createDemoRepo(), () => redirect("/subscribe?locked=preview")),
+    };
+  }
+  // Subscription ended: their own data, read-only. The database enforces the
+  // same rule (0004_billing.sql), this just gives a friendly page instead of an error.
+  if (access === "lapsed") {
+    return { session: { ...session, access }, repo: readOnlyRepo(createSupabaseRepo(sb, session), () => redirect("/subscribe?locked=lapsed")) };
+  }
+  return { session: { ...session, access }, repo: createSupabaseRepo(sb, session) };
 }
 
 export const isAdmin = (s: SessionInfo) => s.role === "owner" || s.role === "admin";

@@ -1,5 +1,7 @@
 "use server";
 
+import { unstable_rethrow } from "next/navigation";
+
 import { revalidatePath } from "next/cache";
 import { getContext, isAdmin } from "@/lib/db";
 import type { CatalogKind, Role } from "@/lib/types";
@@ -87,6 +89,7 @@ export async function addMember(_: FormState, f: FormData): Promise<FormState> {
   try {
     await repo.addMember({ email, full_name, role, password });
   } catch (e) {
+    unstable_rethrow(e); // the sample company redirects to the subscribe page
     return { error: e instanceof Error ? e.message : "Could not add that person." };
   }
   revalidatePath("/settings/team");

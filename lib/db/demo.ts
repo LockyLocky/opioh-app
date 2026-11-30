@@ -23,7 +23,7 @@ type Store = {
 const g = globalThis as unknown as { __opiohDemo?: Store };
 const id = () => crypto.randomUUID();
 
-export const DEMO_USER = { userId: "demo-user", email: "demo@opioh.com", fullName: "Daniel (demo)" };
+export const DEMO_USER = { userId: "demo-user", email: "demo@opioh.com", fullName: "Mike Alvarez" };
 
 function build(): Store {
   const s = buildSeedData();
@@ -86,7 +86,16 @@ function store(): Store {
 }
 
 export function demoSession(): SessionInfo {
-  return { ...DEMO_USER, role: "owner", company: store().company };
+  const company = store().company;
+  return {
+    ...DEMO_USER, role: "owner", company, access: "full",
+    billing: { companyId: company.id, companyName: company.name, status: "comp", hasCustomer: false, periodEnd: null, cancelAtPeriodEnd: false, onboarding: {} },
+  };
+}
+
+// The sample company, for someone who signed up but hasn't subscribed yet.
+export function demoCompany(): Company {
+  return store().company;
 }
 
 export function createDemoRepo(): Repo {
@@ -111,6 +120,7 @@ export function createDemoRepo(): Repo {
   };
 
   return {
+    assertWritable() {},
     async getCompany() { return s.company; },
     async updateCompany(patch) { Object.assign(s.company, patch); },
 

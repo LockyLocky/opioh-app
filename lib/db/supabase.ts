@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { applyPriceBook, priceTicket, type PriceBook } from "../pricing.ts";
 import { statusTimestamps } from "./status.ts";
 import { supabaseAdmin } from "../supabase/admin.ts";
+import { toBillingStatus, type Billing } from "../billing.ts";
 import type { CatalogItem, Repo, Row, TableName, Where } from "./repo.ts";
 import type {
   CatalogKind, Company, EquipmentLine, Member, LaborLine, MaterialLine, Project, SessionInfo, Ticket, TicketInput, TicketSummary,
@@ -65,6 +66,15 @@ function clean<T>(r: Record<string, unknown>): T {
   return nums<T>(rest);
 }
 
+// Billing columns (0004_billing.sql) are only ever read and written with the service key.
+const BILLING_COLS = "billing_status, stripe_customer_id, billing_period_end, billing_cancel_at_period_end, onboarding";
+function withoutBilling(c: Company): Company {
+  const r = { ...c } as Record<string, unknown>;
+  for (const k of BILLING_COLS.split(", ")) delete r[k];
+  delete r.stripe_subscription_id;
+  return r as Company;
+}
+
 export async function loadSupabaseSession(sb: SupabaseClient): Promise<SessionInfo | null> {
   const { data: { user } } = await sb.auth.getUser();
   if (!user) return null;
@@ -75,11 +85,12 @@ export async function loadSupabaseSession(sb: SupabaseClient): Promise<SessionIn
     .limit(1)
     .maybeSingle();
   if (!m || !m.companies) return null;
+  const c = m.companies as unknown as { id: string; name: string };
+  const admin = supabaseAdmin();
   // Markups are price information: owners and admins get them through the server.
   let markups: Record<string, unknown> = NO_MARKUPS;
   if (m.role === "owner" || m.role === "admin") {
-    const c = m.companies as unknown as { id: string };
-    markups = check(await supabaseAdmin().from("companies").select(MARKUP_COLS).eq("id", c.id).single());
+    markups = check(await admin.from("companies").select(MARKUP_COLS).eq("id", c.id).single());
   }
   return {
     userId: user.id,
@@ -87,6 +98,8 @@ export async function loadSupabaseSession(sb: SupabaseClient): Promise<SessionIn
     fullName: m.full_name || user.email || "",
     role: m.role,
     company: nums<Company>({ ...(m.companies as unknown as Record<string, unknown>), ...markups }),
+    access: "full", // getContext decides the real access from billing
+    billing: await loadBilling(admin, c.id, c.name),
   };
 }
 
@@ -159,8 +172,9 @@ export function createSupabaseRepo(sb: SupabaseClient, session: SessionInfo): Re
   }
 
   return {
+    assertWritable() {},
     async getCompany() {
-      if (isAdmin) return nums<Company>(check(await priv().from("companies").select("*").eq("id", companyId).single()));
+      if (isAdmin) return withoutBilling(nums<Company>(check(await priv().from("companies").select("*").eq("id", companyId).single())));
       return nums<Company>({ ...check(await sb.from("companies").select(COMPANY_COLS).eq("id", companyId).single()), ...NO_MARKUPS });
     },
     async updateCompany(patch) {
@@ -401,5 +415,23 @@ export function createSupabaseRepo(sb: SupabaseClient, session: SessionInfo): Re
     async removeWhere(table, where) {
       check(await applyWhere(sb.from(table).delete().eq("company_id", companyId), where));
     },
+  };
+}
+
+// The company's subscription. If 0004_billing.sql hasn't been run yet the
+// columns don't exist. Then nothing is locked (as before this feature), and
+// the logs say so. The database's own lock only exists once 0004 has run.
+export async function loadBilling(admin: SupabaseClient, companyId: string, companyName: string): Promise<Billing> {
+  const { data, error } = await admin.from("companies").select(BILLING_COLS).eq("id", companyId).maybeSingle();
+  if (error) console.error("loadBilling: run supabase/migrations/0004_billing.sql?", error.message);
+  const r = (data ?? {}) as Record<string, unknown>;
+  return {
+    companyId, companyName,
+    status: error ? "comp" : toBillingStatus(r.billing_status),
+    hasCustomer: Boolean(r.stripe_customer_id),
+    periodEnd: (r.billing_period_end as string | null) ?? null,
+    cancelAtPeriodEnd: Boolean(r.billing_cancel_at_period_end),
+    onboarding: (r.onboarding && typeof r.onboarding === "object" ? r.onboarding : {}) as Record<string, string>,
+    columnsMissing: Boolean(error),
   };
 }

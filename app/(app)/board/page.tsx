@@ -3,6 +3,8 @@ import { getContext, isAdmin } from "@/lib/db";
 import { coNo, daysSince, money, moneyShort, nowMs, ticketNo } from "@/lib/format";
 import { STAGE_HELP, STAGE_LABEL, STALE_DAYS, stageEnteredAt } from "@/lib/stages";
 import type { Status, TicketSummary } from "@/lib/types";
+import { loadOnboarding } from "@/lib/onboarding-store";
+import { OnboardingCard } from "@/components/Onboarding";
 
 export const metadata = { title: "Board" };
 
@@ -15,6 +17,8 @@ export default async function BoardPage() {
   const { repo, session } = await getContext();
   const admin = isAdmin(session); // foremen never see dollar amounts
   const tickets = await repo.listTickets();
+  // Getting started progress, for owners and admins of a subscribed company until they hide it.
+  const steps = admin && session.access === "full" && !session.billing.onboarding.dismissed ? await loadOnboarding(session, repo) : null;
   const now = nowMs();
   const by = (s: Status) =>
     tickets.filter((t) => t.status === s).sort((a, b) => daysSince(stageEnteredAt(b), now) - daysSince(stageEnteredAt(a), now));
@@ -39,6 +43,8 @@ export default async function BoardPage() {
         </div>
         <Link href="/tickets/new" className="btn-primary hidden md:inline-flex">+ New T&amp;M ticket</Link>
       </div>
+
+      {steps && <OnboardingCard steps={steps} />}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label="Signed, not billed yet" value={admin ? money(sum(unbilled)) : count(unbilled.length, "ticket")} sub={admin ? count(unbilled.length, "ticket") : "signed by the GC"} strong />

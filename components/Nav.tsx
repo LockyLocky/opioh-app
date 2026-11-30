@@ -24,7 +24,7 @@ const TOP: Item[] = [
   { href: "/reports", label: "Daily reports", icon: I.reports },
   { href: "/projects", label: "Projects", icon: I.projects },
   { href: "/billing", label: "Billing", icon: I.billing, admin: true, also: BILLING },
-  { href: "/settings", label: "Settings", icon: I.settings },
+  { href: "/settings", label: "Settings", icon: I.settings, also: ["/subscribe", "/start"] },
 ];
 
 const BOTTOM: Item[] = [
@@ -32,7 +32,7 @@ const BOTTOM: Item[] = [
   { href: "/tickets", label: "Tickets", icon: I.tickets },
   { href: "/tickets/new", label: "New", icon: I.plus, primary: true },
   { href: "/reports", label: "Reports", icon: I.reports },
-  { href: "/more", label: "More", icon: I.more, also: ["/settings", "/projects", ...BILLING] },
+  { href: "/more", label: "More", icon: I.more, also: ["/settings", "/projects", "/subscribe", "/start", ...BILLING] },
 ];
 
 function active(path: string, i: Item) {

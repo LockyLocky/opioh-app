@@ -18,7 +18,14 @@ export default async function MorePage() {
         { href: "/export", label: "Export to accounting", sub: "QuickBooks, Sage, Foundation" },
       ],
     }] : []),
-    { title: "Account", items: [{ href: "/settings", label: "Settings", sub: admin ? "Company, markups, price book, team" : "Team and price book" }] },
+    {
+      title: "Account",
+      items: [
+        ...(admin ? [{ href: "/start", label: "Getting started", sub: "Checklist to set up and try every feature" }] : []),
+        { href: "/settings", label: "Settings", sub: admin ? "Company, markups, price book, team" : "Team and price book" },
+        { href: "/subscribe", label: "Subscription", sub: "Plan, payment and invoices" },
+      ],
+    },
   ];
   return (
     <div className="mx-auto max-w-xl space-y-5">

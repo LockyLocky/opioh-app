@@ -11,6 +11,7 @@ type Result = { ok: boolean; detail: string };
 
 // Sends one follow-up for a change order and records it on the ticket.
 export async function sendReminder(repo: Repo, company: Company, ticketId: string, kind: "auto" | "manual", now = Date.now()): Promise<Result> {
+  repo.assertWritable(); // never email a GC from the sample company or a lapsed account
   const t = await repo.getTicket(ticketId);
   if (!t) return { ok: false, detail: "That ticket no longer exists." };
   const to = t.project.gc_contact_email.trim();
