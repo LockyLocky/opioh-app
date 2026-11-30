@@ -86,7 +86,7 @@ export function buildAddonSeed(s: SeedData, now = new Date()): AddonSeed {
   type Job = { p: number; amount: number; owner: string; sov: [string, string, number][]; cos: [number, number][]; apps: { months: number; status: string; lines: Record<string, [number, number?]> }[] };
   const jobs: Job[] = [
     {
-      p: 0, amount: 248500, owner: "Meadowood Health Partners LLC",
+      p: 0, amount: 248500, owner: "Kestrel Medical Partners LLC",
       sov: [["1", "Mobilization and submittals", 12000], ["2", "Underground and site", 18500], ["3", "Branch rough-in", 86000], ["4", "Feeders and panels", 42000], ["5", "Lighting and controls", 52000], ["6", "Low voltage pathways", 14000], ["7", "Trim and devices", 18000], ["8", "Testing and closeout", 6000]],
       cos: [[0, 2]], // CO-001 first billed on application 2
       apps: [
@@ -95,7 +95,7 @@ export function buildAddonSeed(s: SeedData, now = new Date()): AddonSeed {
       ],
     },
     {
-      p: 1, amount: 412000, owner: "Midtown Lofts Owner LLC",
+      p: 1, amount: 412000, owner: "Larkspur Lofts Owner LLC",
       sov: [["1", "Mobilization and submittals", 15000], ["2", "Unit rough-in", 168000], ["3", "Common area and corridors", 64000], ["4", "Feeders and meter bank", 92000], ["5", "Fixtures and trim", 58000], ["6", "Garage", 15000]],
       cos: [[1, 3]],
       apps: [
@@ -170,24 +170,24 @@ export function buildAddonSeed(s: SeedData, now = new Date()): AddonSeed {
   const cost = (p: number, daysAgo: number, category: string, description: string, vendor: string, amount: number): SeedRow =>
     ({ project_id: `@p:${p}`, entry_date: ago(daysAgo).slice(0, 10), category, description, vendor, amount, created_at: ago(daysAgo, 17) });
   seed.job_cost_entries = [
-    cost(0, 40, "material", "Gear and panels, release 1", "Sierra Electric Supply", 11840),
-    cost(0, 31, "material", "Branch rough-in material", "Sierra Electric Supply", 7425.6),
+    cost(0, 40, "material", "Gear and panels, release 1", "Ironleaf Electrical Supply", 11840),
+    cost(0, 31, "material", "Branch rough-in material", "Ironleaf Electrical Supply", 7425.6),
     cost(0, 19, "material", "Lighting package, partial", "Western Lighting Sales", 6980),
-    cost(0, 8, "material", "Wire and fittings", "Sierra Electric Supply", 1214.35),
-    cost(0, 22, "equipment", "Scissor lift, 4 weeks", "Reno Rentals", 2780),
-    cost(0, 12, "other", "Fire alarm sub, deposit", "Tahoe Fire & Life Safety", 1500),
+    cost(0, 8, "material", "Wire and fittings", "Ironleaf Electrical Supply", 1214.35),
+    cost(0, 22, "equipment", "Scissor lift, 4 weeks", "Bluegill Equipment Rental", 2780),
+    cost(0, 12, "other", "Fire alarm sub, deposit", "Lanternfly Fire & Life Safety", 1500),
     cost(1, 41, "labor", "Payroll before the daily reports in Opioh", "", 80000),
-    cost(1, 38, "material", "Unit rough-in material, floors 2-3", "Sierra Electric Supply", 23110),
-    cost(1, 24, "material", "Meter bank and feeders", "Sierra Electric Supply", 19870.4),
+    cost(1, 38, "material", "Unit rough-in material, floors 2-3", "Ironleaf Electrical Supply", 23110),
+    cost(1, 24, "material", "Meter bank and feeders", "Ironleaf Electrical Supply", 19870.4),
     cost(1, 9, "material", "Corridor fixtures", "Western Lighting Sales", 9020),
-    cost(1, 30, "equipment", "Trencher, 2 days", "Reno Rentals", 640),
-    cost(1, 16, "equipment", "Scissor lifts, 6 weeks", "Reno Rentals", 3460),
+    cost(1, 30, "equipment", "Trencher, 2 days", "Bluegill Equipment Rental", 640),
+    cost(1, 16, "equipment", "Scissor lifts, 6 weeks", "Bluegill Equipment Rental", 3460),
     cost(1, 20, "other", "Low voltage sub, progress", "Silver State Data", 6500),
-    cost(2, 23, "material", "Underground and dock controls", "Sierra Electric Supply", 18350),
+    cost(2, 23, "material", "Underground and dock controls", "Ironleaf Electrical Supply", 18350),
     cost(2, 17, "material", "High-bay LED fixtures, 120 ea", "Western Lighting Sales", 31800),
-    cost(2, 11, "material", "Strut, conduit and fittings", "Sierra Electric Supply", 10862.75),
-    cost(2, 15, "equipment", "45 ft boom lift, 3 weeks", "Reno Rentals", 6240),
-    cost(2, 10, "equipment", "Mini excavator, 4 days", "Reno Rentals", 3160),
+    cost(2, 11, "material", "Strut, conduit and fittings", "Ironleaf Electrical Supply", 10862.75),
+    cost(2, 15, "equipment", "45 ft boom lift, 3 weeks", "Bluegill Equipment Rental", 6240),
+    cost(2, 10, "equipment", "Mini excavator, 4 days", "Bluegill Equipment Rental", 3160),
   ];
 
   // Lien deadlines for each job, and waivers collected from suppliers and subs.
@@ -207,9 +207,9 @@ export function buildAddonSeed(s: SeedData, now = new Date()): AddonSeed {
     signer_name: "", signer_title: "", notes: "", status_date: status === "received" ? ago(daysAgo).slice(0, 10) : null, created_at: ago(daysAgo + 2),
   });
   (seed.lien_waivers ??= []).push(
-    incoming(0, "conditional_progress", "received", "Sierra Electric Supply", 11840, "Invoice 48212", 36),
-    incoming(0, "unconditional_progress", "received", "Sierra Electric Supply", 11840, "Invoice 48212", 20),
-    incoming(0, "conditional_progress", "draft", "Tahoe Fire & Life Safety", 1500, "Deposit", 10),
+    incoming(0, "conditional_progress", "received", "Ironleaf Electrical Supply", 11840, "Invoice 48212", 36),
+    incoming(0, "unconditional_progress", "received", "Ironleaf Electrical Supply", 11840, "Invoice 48212", 20),
+    incoming(0, "conditional_progress", "draft", "Lanternfly Fire & Life Safety", 1500, "Deposit", 10),
     incoming(1, "unconditional_progress", "received", "Silver State Data", 6500, "Progress billing 2", 14),
   );
 

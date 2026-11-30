@@ -66,9 +66,9 @@ export function buildSeedData(now = new Date()): SeedData {
     { name: "Mini excavator", unit: "day", rate: 375, active: true },
   ];
   const projects: SeedData["projects"] = [
-    { name: "Meadowood Medical Office, 3rd floor TI", number: "24-118", address: "5500 Kietzke Ln, Reno, NV", gc_name: "Basin Builders", gc_contact_name: "Marcus Hale", gc_contact_email: "mhale@example.com", active: true },
-    { name: "Midtown Lofts, Phase 2", number: "24-131", address: "925 S Virginia St, Reno, NV", gc_name: "High Desert Construction", gc_contact_name: "Priya Shah", gc_contact_email: "pshah@example.com", active: true },
-    { name: "Sparks Distribution Center, Bldg C", number: "25-007", address: "1200 Lincoln Way, Sparks, NV", gc_name: "Comstock General", gc_contact_name: "Jim Okafor", gc_contact_email: "jokafor@example.com", active: true },
+    { name: "Kestrel Medical Office, 3rd floor TI", number: "24-118", address: "1800 Kestrel Way, Reno, NV", gc_name: "Quarry Lane Builders", gc_contact_name: "Marcus Hale", gc_contact_email: "mhale@example.com", active: true },
+    { name: "Larkspur Lofts, Phase 2", number: "24-131", address: "300 Larkspur Row, Reno, NV", gc_name: "Tallgrass & Finch Construction", gc_contact_name: "Priya Shah", gc_contact_email: "pshah@example.com", active: true },
+    { name: "Bramblewood Logistics Center, Bldg C", number: "25-007", address: "75 Bramblewood Dr, Sparks, NV", gc_name: "Ninebark General Contractors", gc_contact_name: "Jim Okafor", gc_contact_email: "jokafor@example.com", active: true },
   ];
 
   const L = (i: number, workers: number, reg: number, ot = 0, dt = 0) => {
@@ -124,10 +124,10 @@ export function buildSeedData(now = new Date()): SeedData {
 
   return {
     company: {
-      name: "Sierra Peak Electric",
-      address: "2150 Glendale Ave, Sparks, NV 89431",
+      name: "Copperhawk Electric",
+      address: "410 Quillback Ct, Sparks, NV 89431",
       phone: "(775) 555-0142",
-      license_no: "NV C-2 #0081234",
+      license_no: "NV C-2 #0000000",
       labor_markup_pct: 15,
       material_markup_pct: 10,
       equipment_markup_pct: 10,

@@ -34,7 +34,7 @@ export function SignupForm() {
   return (
     <form action={action} className="space-y-4">
       <div><label className="label" htmlFor="full_name">Your name</label><input id="full_name" name="full_name" autoComplete="name" required className="input" /></div>
-      <div><label className="label" htmlFor="company_name">Company</label><input id="company_name" name="company_name" autoComplete="organization" required className="input" placeholder="e.g. Sierra Peak Electric" /></div>
+      <div><label className="label" htmlFor="company_name">Company</label><input id="company_name" name="company_name" autoComplete="organization" required className="input" placeholder="e.g. Copperhawk Electric" /></div>
       <div><label className="label" htmlFor="email">Work email</label><input id="email" name="email" type="email" autoComplete="email" required className="input" /></div>
       <div><label className="label" htmlFor="password">Password</label><input id="password" name="password" type="password" autoComplete="new-password" minLength={8} required className="input" /></div>
       <Notice state={state} />
@@ -73,7 +73,7 @@ export function CreateCompanyForm({ defaultName }: { defaultName: string }) {
   return (
     <form action={action} className="space-y-4">
       <div><label className="label" htmlFor="full_name">Your name</label><input id="full_name" name="full_name" defaultValue={defaultName} autoComplete="name" required className="input" /></div>
-      <div><label className="label" htmlFor="company_name">Company</label><input id="company_name" name="company_name" autoComplete="organization" required className="input" placeholder="e.g. Sierra Peak Electric" /></div>
+      <div><label className="label" htmlFor="company_name">Company</label><input id="company_name" name="company_name" autoComplete="organization" required className="input" placeholder="e.g. Copperhawk Electric" /></div>
       <Notice state={state} />
       <button className="btn-primary w-full" disabled={pending}>{pending ? "Setting up..." : "Set up my company"}</button>
     </form>

@@ -50,7 +50,7 @@ orders between stages. **Foremen** log tickets, photos and signatures, and don't
 ## Try it with no setup (demo mode)
 
 If Supabase isn't configured, the app runs in **demo mode**: no login, a sample company
-(Sierra Peak Electric, Reno) with 11 tickets across every stage, kept in memory. Changes reset
+(Copperhawk Electric, Reno) with 11 tickets across every stage, kept in memory. Changes reset
 from time to time. Good for a look around or a quick Vercel preview; not for real data.
 
 ```bash
@@ -126,8 +126,7 @@ Supabase's built-in email only sends a few messages an hour, which breaks sign-u
 4. **Supabase → Authentication → Sign In / Providers → Email:** turn **Confirm email** back on.
 
 The links in these emails go to `app.opioh.com/auth/confirm`, which works even if someone signs up on a
-laptop and opens the email on their phone. **Settings → Setup check** in the app (owners only) shows
-whether photo storage and the service key are working.
+laptop and opens the email on their phone.
 
 ### 5. Turn on the add-ons (follow-up emails, daily reports, pay apps, job cost, lien waivers)
 
@@ -156,14 +155,13 @@ Do this once, after steps 1 to 4. About 10 minutes.
 5. **Vercel → Deployments →** the latest one **→ ⋯ → Redeploy**, so the new values take effect.
    Vercel reads `vercel.json` and runs the follow-up job every weekday at 15:00 UTC (7 AM Pacific in
    winter, 8 AM in summer). You can see it under **Settings → Cron Jobs**.
-6. **In the app:** **Settings → Setup check** should show the email key and cron password as working.
-   Then, further up the same **Settings** page, turn on **GC follow-up reminders**, choose the timing,
+6. **In the app:** on the **Settings** page, turn on **GC follow-up reminders**, choose the timing,
    and fill in **GC replies go to** with your office email so GCs' replies come to you. In **Price book**, fill in
    **Your cost $/hr** for each labor class so job cost has real numbers.
 
 ### 6. Subscriptions (Stripe)
 
-New sign-ups look around a sample company (Sierra Peak Electric) and can't change anything. Once they pay
+New sign-ups look around a sample company (Copperhawk Electric) and can't change anything. Once they pay
 through Stripe, they get their own blank company and a **Getting started** checklist. Until the Stripe
 values below are in Vercel there's no paywall, so deploying this changes nothing by itself.
 
@@ -199,7 +197,7 @@ three Supabase values, then:
 npm run seed -- demo@opioh.com ChooseAPassword123
 ```
 
-That creates a separate "Sierra Peak Electric" company with that login, including sample daily reports,
+That creates a separate "Copperhawk Electric" company with that login, including sample daily reports,
 pay applications, budgets and lien waivers. It never touches other companies. Run step 5's SQL first.
 
 ## For developers

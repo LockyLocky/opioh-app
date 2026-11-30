@@ -1,4 +1,4 @@
-// Loads the sample company (Sierra Peak Electric) into your real Supabase project,
+// Loads the sample company (Copperhawk Electric) into your real Supabase project,
 // with a login you choose, so you can click around with realistic data.
 //
 //   npm run seed -- demo@yourdomain.com SomePassword123
