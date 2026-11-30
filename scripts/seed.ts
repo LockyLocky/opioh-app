@@ -12,8 +12,9 @@ import { priceTicket } from "../lib/pricing.ts";
 import { DEMO_SIGNATURE } from "../lib/demo-signature.ts";
 
 const [email, password] = process.argv.slice(2);
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+const url = rawUrl ? new URL(rawUrl).origin : undefined;
+const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 if (!url || !key) throw new Error("Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in .env.local first.");
 if (!email || !password || password.length < 8) throw new Error("Usage: npm run seed -- you@example.com password-of-8-or-more");
 
