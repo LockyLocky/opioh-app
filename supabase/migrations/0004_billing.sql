@@ -75,5 +75,5 @@ create policy "paid upload photos" on storage.objects as restrictive for insert 
 create policy "paid delete photos" on storage.objects as restrictive for delete to authenticated
   using (bucket_id <> 'ticket-photos' or public.company_can_write(((storage.foldername(name))[1])::uuid));
 
--- To give a pilot customer free access, run (with their company's name):
+-- To give a customer free access, run (with their company's name):
 --   update public.companies set billing_status = 'comp' where name = 'Their Company';
