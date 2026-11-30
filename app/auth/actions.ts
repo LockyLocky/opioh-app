@@ -77,3 +77,19 @@ export async function signOut() {
   await sb.auth.signOut();
   redirect("/login");
 }
+
+// For a signed-in person with no company: create one and make them the owner.
+export async function createMyCompany(_: AuthState, form: FormData): Promise<AuthState> {
+  const company_name = String(form.get("company_name") ?? "").trim();
+  const my_name = String(form.get("full_name") ?? "").trim();
+  if (!company_name || !my_name) return { error: "Please fill in your name and company." };
+  const sb = await createSupabaseServer();
+  const { data } = await sb.auth.getUser();
+  if (!data.user) redirect("/login");
+  const { error } = await sb.rpc("create_company_for_me", { company_name, my_name });
+  if (error) {
+    console.error("createMyCompany failed:", error.message);
+    return { error: `Couldn't create the company: ${error.message}` };
+  }
+  redirect("/board");
+}
