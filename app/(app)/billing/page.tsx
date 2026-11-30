@@ -2,13 +2,16 @@ import Link from "next/link";
 import { getContext, isAdmin } from "@/lib/db";
 import { money } from "@/lib/format";
 import { loadAllBilling } from "@/lib/payapps-store";
+import { loadAllJobCost } from "@/lib/jobcost-store";
 
 export const metadata = { title: "Billing" };
 
 export default async function BillingPage() {
   const { session, repo } = await getContext();
   if (!isAdmin(session)) return <p className="text-sm text-muted">Only owners and admins can see billing.</p>;
-  const [tickets, billing] = await Promise.all([repo.listTickets(), loadAllBilling(repo)]);
+  const projects = (await repo.listProjects()).filter((p) => p.active);
+  const [tickets, billing, costs] = await Promise.all([repo.listTickets(), loadAllBilling(repo), loadAllJobCost(repo, projects.map((p) => p.id))]);
+  const watch = costs.filter((c) => c.jc.status === "over" || c.jc.status === "watch").length;
   const latest = billing.map((b) => b.computed[b.computed.length - 1]).filter(Boolean);
   const held = latest.reduce((s, x) => s + x.retainage, 0);
   const unpaid = billing.flatMap((b) => b.computed).filter((x) => x.app.status === "submitted").reduce((s, x) => s + x.currentDue, 0);
@@ -19,6 +22,11 @@ export default async function BillingPage() {
       href: "/pay-apps", title: "Pay applications",
       body: "Monthly G702 / G703 billing with approved change orders folded in, and retainage tracked.",
       stat: `${money(unpaid)} billed, not paid · ${money(held)} retainage held`,
+    },
+    {
+      href: "/job-cost", title: "Job cost vs. budget",
+      body: "Labor from daily reports and costs you log, against each job's estimate.",
+      stat: watch ? `${watch} job${watch === 1 ? "" : "s"} to watch` : "All jobs on track",
     },
     {
       href: "/export", title: "Export to accounting",

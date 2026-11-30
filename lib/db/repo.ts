@@ -15,6 +15,8 @@ export const TABLES = [
   "sov_lines",
   "pay_apps",
   "pay_app_lines",
+  "project_budgets",
+  "job_cost_entries",
 ] as const;
 export type TableName = (typeof TABLES)[number];
 export type Where = Record<string, string | number | boolean | null>;

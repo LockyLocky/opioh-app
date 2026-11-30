@@ -16,6 +16,7 @@ const NUM = new Set([
   "reg_rate", "ot_rate", "dt_rate", "unit_cost", "rate", "workers", "reg_hours", "ot_hours", "dt_hours", "quantity",
   // add-on tables
   "amount", "temp_high", "temp_low", "delay_hours", "hours",
+  "cost_rate", "labor_hours", "labor_cost", "material_cost", "equipment_cost", "other_cost",
   "contract_amount", "retainage_pct", "scheduled_value", "this_period", "stored", "amount_paid",
 ]);
 function nums<T>(row: Record<string, unknown>): T {

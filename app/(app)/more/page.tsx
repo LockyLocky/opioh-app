@@ -13,6 +13,7 @@ export default async function MorePage() {
       title: "Billing",
       items: [
         { href: "/pay-apps", label: "Pay applications", sub: "Monthly billing and retainage" },
+        { href: "/job-cost", label: "Job cost", sub: "Cost to date vs. budget" },
         { href: "/export", label: "Export to accounting", sub: "QuickBooks, Sage, Foundation" },
       ],
     }] : []),

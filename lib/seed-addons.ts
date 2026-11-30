@@ -65,7 +65,8 @@ export function buildAddonSeed(s: SeedData, now = new Date()): AddonSeed {
       });
       crews[pi].forEach(([rate, people, hours], i) => {
         const ot = d % 7 === 0 && rate === 1 ? 2 : 0;
-        crew.push({ report_id: `@daily_reports:${key}`, position: i, labor_rate_id: `@l:${rate}`, classification: s.laborRates[rate].name, workers: people, hours, ot_hours: ot, names: "" });
+        const short = rate === 1 && n % 4 === 0 ? 1 : 0; // someone out sick now and then
+        crew.push({ report_id: `@daily_reports:${key}`, position: i, labor_rate_id: `@l:${rate}`, classification: s.laborRates[rate].name, workers: people - short, hours, ot_hours: ot, names: "" });
       });
     }
   }
@@ -136,6 +137,35 @@ export function buildAddonSeed(s: SeedData, now = new Date()): AddonSeed {
       if (x.app.status === "paid") seed.pay_apps!.find((r) => `@pay_apps:${r._key}` === x.app.id)!.amount_paid = x.currentDue;
     }
   }
+
+  // Job cost: budgets from the estimate and costs logged against each job.
+  seed.project_budgets = [
+    { project_id: "@p:0", labor_hours: 2600, labor_cost: 160000, material_cost: 46000, equipment_cost: 6000, other_cost: 3000 },
+    { project_id: "@p:1", labor_hours: 3600, labor_cost: 230000, material_cost: 90000, equipment_cost: 8000, other_cost: 12000 },
+    { project_id: "@p:2", labor_hours: 4000, labor_cost: 260000, material_cost: 120000, equipment_cost: 30000, other_cost: 10000 },
+  ];
+  const cost = (p: number, daysAgo: number, category: string, description: string, vendor: string, amount: number): SeedRow =>
+    ({ project_id: `@p:${p}`, entry_date: ago(daysAgo).slice(0, 10), category, description, vendor, amount, created_at: ago(daysAgo, 17) });
+  seed.job_cost_entries = [
+    cost(0, 40, "material", "Gear and panels, release 1", "Sierra Electric Supply", 11840),
+    cost(0, 31, "material", "Branch rough-in material", "Sierra Electric Supply", 7425.6),
+    cost(0, 19, "material", "Lighting package, partial", "Western Lighting Sales", 6980),
+    cost(0, 8, "material", "Wire and fittings", "Sierra Electric Supply", 1214.35),
+    cost(0, 22, "equipment", "Scissor lift, 4 weeks", "Reno Rentals", 2780),
+    cost(0, 12, "other", "Fire alarm sub, deposit", "Tahoe Fire & Life Safety", 1500),
+    cost(1, 41, "labor", "Payroll before the daily reports in Opioh", "", 80000),
+    cost(1, 38, "material", "Unit rough-in material, floors 2-3", "Sierra Electric Supply", 23110),
+    cost(1, 24, "material", "Meter bank and feeders", "Sierra Electric Supply", 19870.4),
+    cost(1, 9, "material", "Corridor fixtures", "Western Lighting Sales", 9020),
+    cost(1, 30, "equipment", "Trencher, 2 days", "Reno Rentals", 640),
+    cost(1, 16, "equipment", "Scissor lifts, 6 weeks", "Reno Rentals", 3460),
+    cost(1, 20, "other", "Low voltage sub, progress", "Silver State Data", 6500),
+    cost(2, 39, "material", "Underground and dock controls", "Sierra Electric Supply", 18350),
+    cost(2, 27, "material", "High-bay LED fixtures, 120 ea", "Western Lighting Sales", 31800),
+    cost(2, 11, "material", "Strut, conduit and fittings", "Sierra Electric Supply", 10862.75),
+    cost(2, 25, "equipment", "45 ft boom lift, 3 weeks", "Reno Rentals", 6240),
+    cost(2, 10, "equipment", "Mini excavator, 4 days", "Reno Rentals", 3160),
+  ];
 
   return seed;
 }

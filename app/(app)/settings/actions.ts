@@ -49,7 +49,7 @@ export async function saveCatalog(f: FormData) {
   const name = s(f, "name", 160);
   if (!name) return;
   const active = f.get("active") !== null || !id;
-  if (kind === "labor") await repo.saveCatalogItem("labor", { id, name, reg_rate: n(f, "reg_rate"), ot_rate: n(f, "ot_rate"), dt_rate: n(f, "dt_rate"), active });
+  if (kind === "labor") await repo.saveCatalogItem("labor", { id, name, reg_rate: n(f, "reg_rate"), ot_rate: n(f, "ot_rate"), dt_rate: n(f, "dt_rate"), cost_rate: n(f, "cost_rate"), active });
   else if (kind === "material") await repo.saveCatalogItem("material", { id, name, unit: s(f, "unit", 16) || "ea", unit_cost: n(f, "unit_cost"), active });
   else if (kind === "equipment") await repo.saveCatalogItem("equipment", { id, name, unit: s(f, "unit", 16) || "hr", rate: n(f, "rate"), active });
   revalidatePath("/settings/rates");

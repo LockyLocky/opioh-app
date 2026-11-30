@@ -218,3 +218,38 @@ select public.check_ref('sov_lines', 'tickets', 'ticket_id');
 select public.check_ref('pay_apps', 'projects', 'project_id');
 select public.check_ref('pay_app_lines', 'pay_apps', 'pay_app_id');
 select public.check_ref('pay_app_lines', 'sov_lines', 'sov_line_id');
+
+-- ================= 5. Job cost vs. budget =================
+-- Admin-only. Labor hours come from daily reports; cost per hour from the price book.
+
+alter table public.labor_rates add column if not exists cost_rate numeric(10,2) not null default 0;
+
+create table if not exists public.project_budgets (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references public.companies(id) on delete cascade,
+  project_id uuid not null references public.projects(id) on delete cascade,
+  labor_hours numeric(10,2) not null default 0,
+  labor_cost numeric(14,2) not null default 0,
+  material_cost numeric(14,2) not null default 0,
+  equipment_cost numeric(14,2) not null default 0,
+  other_cost numeric(14,2) not null default 0,
+  unique (project_id)
+);
+
+create table if not exists public.job_cost_entries (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references public.companies(id) on delete cascade,
+  project_id uuid not null references public.projects(id) on delete cascade,
+  entry_date date not null default current_date,
+  category text not null check (category in ('labor','material','equipment','other')),
+  description text not null default '',
+  vendor text not null default '',
+  amount numeric(14,2) not null default 0,
+  created_at timestamptz not null default now()
+);
+create index if not exists job_cost_entries_project on public.job_cost_entries (project_id);
+
+select public.add_admin_policies('project_budgets');
+select public.add_admin_policies('job_cost_entries');
+select public.check_ref('project_budgets', 'projects', 'project_id');
+select public.check_ref('job_cost_entries', 'projects', 'project_id');

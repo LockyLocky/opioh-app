@@ -35,6 +35,7 @@ export type LaborRate = {
   reg_rate: number;
   ot_rate: number;
   dt_rate: number;
+  cost_rate: number; // what an hour costs you (wages + burden), for job cost
   active: boolean;
 };
 
