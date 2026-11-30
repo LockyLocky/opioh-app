@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import Link from "next/link";
-import { requestPasswordReset, setNewPassword, signIn, signUp, type AuthState } from "@/app/auth/actions";
+import { createMyCompany, requestPasswordReset, setNewPassword, signIn, signUp, type AuthState } from "@/app/auth/actions";
 
 function Notice({ state }: { state: AuthState }) {
   if (state.error) return <p className="rounded-lg bg-bad-soft px-3 py-2 text-sm text-bad">{state.error}</p>;
@@ -64,6 +64,18 @@ export function NewPasswordForm() {
       <div><label className="label" htmlFor="confirm">Type it again</label><input id="confirm" name="confirm" type="password" autoComplete="new-password" minLength={8} required className="input" /></div>
       <Notice state={state} />
       <button className="btn-primary w-full" disabled={pending}>{pending ? "Saving..." : "Save new password"}</button>
+    </form>
+  );
+}
+
+export function CreateCompanyForm({ defaultName }: { defaultName: string }) {
+  const [state, action, pending] = useActionState(createMyCompany, {});
+  return (
+    <form action={action} className="space-y-4">
+      <div><label className="label" htmlFor="full_name">Your name</label><input id="full_name" name="full_name" defaultValue={defaultName} autoComplete="name" required className="input" /></div>
+      <div><label className="label" htmlFor="company_name">Company</label><input id="company_name" name="company_name" autoComplete="organization" required className="input" placeholder="e.g. Sierra Peak Electric" /></div>
+      <Notice state={state} />
+      <button className="btn-primary w-full" disabled={pending}>{pending ? "Setting up..." : "Set up my company"}</button>
     </form>
   );
 }
