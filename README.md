@@ -136,6 +136,10 @@ Do this once, after steps 1 to 4. About 10 minutes.
 1. **Supabase → SQL Editor → New query.** Paste the whole of
    [`supabase/migrations/0002_addons.sql`](supabase/migrations/0002_addons.sql) and click **Run**. It only
    adds new tables and columns, so your existing tickets are untouched, and it's safe to run again.
+   Then do the same with [`supabase/migrations/0003_server_pricing.sql`](supabase/migrations/0003_server_pricing.sql).
+   That one locks prices away from foremen in the database itself. Run it only after this version of the app
+   is live on Vercel (the older version reads prices the old way and would stop working), and make sure
+   `SUPABASE_SERVICE_ROLE_KEY` is set in Vercel (it is if you can add team members).
 2. **Resend → API Keys → Create API Key.** Name it `Opioh app`, permission **Sending access**, domain
    **opioh.com**. Copy it. (This is a second key, separate from the one Supabase uses for logins.)
 3. **Make a cron password.** Any long random string works. The easiest way is a password manager's
@@ -179,6 +183,11 @@ pay applications, budgets and lien waivers. It never touches other companies. Ru
   another company's ticket, project or pay app. The add-on tables go through the generic
   `list/get/insert/update/remove` calls on the `Repo`; numeric column names must be listed in `NUM` in
   `lib/db/supabase.ts`.
+- Prices are hidden from foremen in the database too (`0003_server_pricing.sql`): signed-in users can only
+  read and write non-price columns of the company, price book and ticket tables. `lib/db/supabase.ts` reads
+  and writes prices with the service key after its own role check, always filtered by `company_id`, and
+  prices a foreman's ticket from the price book (`applyPriceBook` in `lib/pricing.ts`). A new non-price
+  column on those tables needs a grant in a migration and an entry in the column lists in `supabase.ts`.
 - Pure, tested logic: `lib/reminders.ts`, `lib/export.ts`, `lib/payapp.ts`, `lib/jobcost.ts`, `lib/lien.ts`.
 - `lib/lien-forms.ts` holds the statutory waiver text. Don't edit it unless the Legislature amends NRS 108.2457.
 - The follow-up job is `app/api/cron/reminders/route.ts`, called by Vercel Cron with `CRON_SECRET`. The service

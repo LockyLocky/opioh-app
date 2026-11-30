@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { priceTicket } from "../pricing.ts";
+import { applyPriceBook, priceTicket, type PriceBook } from "../pricing.ts";
 import { statusTimestamps } from "./status.ts";
 import { supabaseAdmin } from "../supabase/admin.ts";
 import type { CatalogItem, Repo, Row, TableName, Where } from "./repo.ts";
@@ -9,6 +9,28 @@ import type {
 
 const TABLE: Record<CatalogKind, string> = { labor: "labor_rates", material: "materials", equipment: "equipment" };
 const BUCKET = "ticket-photos";
+
+// Prices are hidden from foremen in the database itself (0003_server_pricing.sql):
+// a signed-in user can only read and write the columns below. Price columns are
+// read and written on the server with the service key, after the role check here,
+// and always filtered to the user's company. Add a new non-price column to the
+// list here AND to the grants in a migration, or foremen will get "permission denied".
+const COMPANY_COLS = "id, name, address, phone, license_no, co_terms, created_at, reminders_enabled, reminder_first_days, reminder_repeat_days, reminder_max, reminder_reply_to, acct_ar_account, acct_income_account, acct_item_name, acct_terms_days";
+const MARKUP_COLS = "labor_markup_pct, material_markup_pct, equipment_markup_pct, material_tax_pct";
+const NO_MARKUPS = { labor_markup_pct: 0, material_markup_pct: 0, equipment_markup_pct: 0, material_tax_pct: 0 };
+const CATALOG_COLS: Record<CatalogKind, string> = {
+  labor: "id, name, active, created_at", material: "id, name, unit, active, created_at", equipment: "id, name, unit, active, created_at",
+};
+const NO_PRICE: Record<CatalogKind, Record<string, number>> = {
+  labor: { reg_rate: 0, ot_rate: 0, dt_rate: 0, cost_rate: 0 }, material: { unit_cost: 0 }, equipment: { rate: 0 },
+};
+const TICKET_COLS = "id, company_id, project_id, number, co_number, work_date, title, description, gc_reference, status, needs_pricing, gc_signer_name, gc_signature, signed_at, submitted_at, approved_at, billed_at, created_by, created_by_name, created_at, reminders_paused, exported_at";
+const LINE_COLS = {
+  ticket_labor: "id, ticket_id, company_id, position, labor_rate_id, description, workers, reg_hours, ot_hours, dt_hours",
+  ticket_materials: "id, ticket_id, company_id, position, material_id, description, quantity, unit",
+  ticket_equipment: "id, ticket_id, company_id, position, equipment_id, description, quantity, unit",
+};
+const LINE_NO_PRICE = { ticket_labor: { reg_rate: 0, ot_rate: 0, dt_rate: 0 }, ticket_materials: { unit_cost: null }, ticket_equipment: { rate: null } };
 
 // Postgres numeric comes back as a string; turn the known number columns into numbers.
 const NUM = new Set([
@@ -48,46 +70,85 @@ export async function loadSupabaseSession(sb: SupabaseClient): Promise<SessionIn
   if (!user) return null;
   const { data: m } = await sb
     .from("company_members")
-    .select("role, full_name, email, companies(*)")
+    .select(`role, full_name, email, companies(${COMPANY_COLS})`)
     .eq("user_id", user.id)
     .limit(1)
     .maybeSingle();
   if (!m || !m.companies) return null;
+  // Markups are price information: owners and admins get them through the server.
+  let markups: Record<string, unknown> = NO_MARKUPS;
+  if (m.role === "owner" || m.role === "admin") {
+    const c = m.companies as unknown as { id: string };
+    markups = check(await supabaseAdmin().from("companies").select(MARKUP_COLS).eq("id", c.id).single());
+  }
   return {
     userId: user.id,
     email: user.email ?? m.email,
     fullName: m.full_name || user.email || "",
     role: m.role,
-    company: nums<Company>(m.companies as unknown as Record<string, unknown>),
+    company: nums<Company>({ ...(m.companies as unknown as Record<string, unknown>), ...markups }),
   };
 }
 
 export function createSupabaseRepo(sb: SupabaseClient, session: SessionInfo): Repo {
   const companyId = session.company.id;
+  const isAdmin = session.role === "owner" || session.role === "admin";
+  let privClient: SupabaseClient | null = null;
+  // Service-key client for price columns. Every query on it filters by company_id.
+  const priv = () => (privClient ??= supabaseAdmin());
+  const adminOnly = (what: string) => { if (!isAdmin) throw new Error(`Only owners and admins can ${what}.`); };
 
   const summaryCols =
-    "id, number, co_number, project_id, work_date, title, status, total, needs_pricing, created_at, signed_at, submitted_at, approved_at, billed_at, created_by_name, reminders_paused, exported_at, projects(name, gc_name)";
+    "id, number, co_number, project_id, work_date, title, status, needs_pricing, created_at, signed_at, submitted_at, approved_at, billed_at, created_by_name, reminders_paused, exported_at, projects(name, gc_name)";
   const toSummary = (r: Record<string, unknown>): TicketSummary => {
     const p = r.projects as { name: string; gc_name: string } | null;
     const { projects: _p, ...rest } = r;
     void _p;
-    return { ...nums<TicketSummary>(rest), project_name: p?.name ?? "", gc_name: p?.gc_name ?? "" };
+    const t = nums<TicketSummary>(rest);
+    return { ...t, total: t.total ?? 0, project_name: p?.name ?? "", gc_name: p?.gc_name ?? "" };
   };
 
+  // Lines hold prices, so they are written with the service key.
   async function writeLines(ticketId: string, input: TicketInput) {
+    const db = priv();
     for (const t of ["ticket_labor", "ticket_materials", "ticket_equipment"]) {
-      check(await sb.from(t).delete().eq("ticket_id", ticketId));
+      check(await db.from(t).delete().eq("ticket_id", ticketId).eq("company_id", companyId));
     }
     const base = (i: number) => ({ ticket_id: ticketId, company_id: companyId, position: i });
-    if (input.labor.length) check(await sb.from("ticket_labor").insert(input.labor.map((l, i) => ({ ...base(i), ...l }))));
-    if (input.materials.length) check(await sb.from("ticket_materials").insert(input.materials.map((l, i) => ({ ...base(i), ...l }))));
-    if (input.equipment.length) check(await sb.from("ticket_equipment").insert(input.equipment.map((l, i) => ({ ...base(i), ...l }))));
+    if (input.labor.length) check(await db.from("ticket_labor").insert(input.labor.map((l, i) => ({ ...base(i), ...l }))));
+    if (input.materials.length) check(await db.from("ticket_materials").insert(input.materials.map((l, i) => ({ ...base(i), ...l }))));
+    if (input.equipment.length) check(await db.from("ticket_equipment").insert(input.equipment.map((l, i) => ({ ...base(i), ...l }))));
   }
 
   async function nextCoNumber() {
     const { data: last } = await sb.from("tickets").select("co_number").eq("company_id", companyId)
       .not("co_number", "is", null).order("co_number", { ascending: false }).limit(1).maybeSingle();
     return ((last?.co_number as number | undefined) ?? 0) + 1;
+  }
+
+  async function companyMarkups() {
+    return nums<typeof NO_MARKUPS>(check(await priv().from("companies").select(MARKUP_COLS).eq("id", companyId).single()));
+  }
+
+  async function priceBook(): Promise<PriceBook> {
+    const [labor, material, equipment] = await Promise.all(
+      (["labor", "material", "equipment"] as const).map((k) => priv().from(TABLE[k]).select("*").eq("company_id", companyId)),
+    );
+    return {
+      labor: (check(labor) as Record<string, unknown>[]).map((r) => nums(r)),
+      material: (check(material) as Record<string, unknown>[]).map((r) => nums(r)),
+      equipment: (check(equipment) as Record<string, unknown>[]).map((r) => nums(r)),
+    };
+  }
+
+  // The lines with prices, read on the server (never sent to a foreman).
+  async function pricedLines(ticketId: string) {
+    const db = priv();
+    const [labor, materials, equipment] = await Promise.all(
+      (["ticket_labor", "ticket_materials", "ticket_equipment"] as const).map((t) =>
+        db.from(t).select("*").eq("ticket_id", ticketId).eq("company_id", companyId).order("position")),
+    );
+    return { labor: check(labor) as Record<string, unknown>[], materials: check(materials) as Record<string, unknown>[], equipment: check(equipment) as Record<string, unknown>[] };
   }
 
   function header(input: TicketInput) {
@@ -99,24 +160,33 @@ export function createSupabaseRepo(sb: SupabaseClient, session: SessionInfo): Re
 
   return {
     async getCompany() {
-      return nums<Company>(check(await sb.from("companies").select("*").eq("id", companyId).single()));
+      if (isAdmin) return nums<Company>(check(await priv().from("companies").select("*").eq("id", companyId).single()));
+      return nums<Company>({ ...check(await sb.from("companies").select(COMPANY_COLS).eq("id", companyId).single()), ...NO_MARKUPS });
     },
     async updateCompany(patch) {
-      check(await sb.from("companies").update(patch).eq("id", companyId));
+      adminOnly("change company settings");
+      check(await priv().from("companies").update(patch).eq("id", companyId));
     },
 
+    // Foremen get the price book without prices (names and units, to pick from).
     async listCatalog<K extends CatalogKind>(kind: K) {
-      const rows = check(await sb.from(TABLE[kind]).select("*").eq("company_id", companyId).order("name"));
-      return (rows ?? []).map((r) => nums<CatalogItem[K]>(r));
+      if (isAdmin) {
+        const rows = check(await priv().from(TABLE[kind]).select("*").eq("company_id", companyId).order("name"));
+        return (rows ?? []).map((r) => nums<CatalogItem[K]>(r));
+      }
+      const rows = check(await sb.from(TABLE[kind]).select(CATALOG_COLS[kind]).eq("company_id", companyId).order("name"));
+      return ((rows ?? []) as unknown as Record<string, unknown>[]).map((r) => nums<CatalogItem[K]>({ ...r, ...NO_PRICE[kind] }));
     },
     async saveCatalogItem(kind, item) {
+      adminOnly("change the price book");
       const { id, ...rest } = item as { id?: string };
-      if (id) check(await sb.from(TABLE[kind]).update(rest).eq("id", id).eq("company_id", companyId));
-      else check(await sb.from(TABLE[kind]).insert({ ...rest, company_id: companyId }));
+      if (id) check(await priv().from(TABLE[kind]).update(rest).eq("id", id).eq("company_id", companyId));
+      else check(await priv().from(TABLE[kind]).insert({ ...rest, company_id: companyId }));
     },
     async deleteCatalogItem(kind, id) {
+      adminOnly("change the price book");
       // Old tickets keep their copied prices, so removing a price-book row is safe.
-      check(await sb.from(TABLE[kind]).delete().eq("id", id).eq("company_id", companyId));
+      check(await priv().from(TABLE[kind]).delete().eq("id", id).eq("company_id", companyId));
     },
 
     async listProjects() {
@@ -133,19 +203,31 @@ export function createSupabaseRepo(sb: SupabaseClient, session: SessionInfo): Re
     },
 
     async listTickets() {
-      const rows = check(await sb.from("tickets").select(summaryCols).eq("company_id", companyId).order("number", { ascending: false }));
-      return (rows ?? []).map((r) => toSummary(r as Record<string, unknown>));
+      const rows = check(await (isAdmin ? priv() : sb).from("tickets").select(isAdmin ? `${summaryCols}, total` : summaryCols)
+        .eq("company_id", companyId).order("number", { ascending: false }));
+      return (rows ?? []).map((r) => toSummary(r as unknown as Record<string, unknown>));
     },
 
     async getTicket(id) {
-      const { data: r } = await sb.from("tickets").select("*, projects(*)").eq("id", id).eq("company_id", companyId).maybeSingle();
-      if (!r) return null;
-      const [labor, materials, equipment, photos] = await Promise.all([
-        sb.from("ticket_labor").select("*").eq("ticket_id", id).order("position"),
-        sb.from("ticket_materials").select("*").eq("ticket_id", id).order("position"),
-        sb.from("ticket_equipment").select("*").eq("ticket_id", id).order("position"),
+      // Owners and admins: the whole ticket, read on the server. Foremen: everything but prices.
+      const { data: found } = isAdmin
+        ? await priv().from("tickets").select("*, projects(*)").eq("id", id).eq("company_id", companyId).maybeSingle()
+        : await sb.from("tickets").select(`${TICKET_COLS}, projects(*)`).eq("id", id).eq("company_id", companyId).maybeSingle();
+      if (!found) return null;
+      const r = (isAdmin ? found : { ...found, ...NO_MARKUPS, total: 0 }) as Record<string, unknown>;
+      const linesOf = async (t: keyof typeof LINE_COLS) => {
+        if (isAdmin) return { data: null };
+        const res = await sb.from(t).select(LINE_COLS[t]).eq("ticket_id", id).order("position");
+        return { data: ((res.data ?? []) as unknown as Record<string, unknown>[]).map((x) => ({ ...x, ...LINE_NO_PRICE[t] })) };
+      };
+      const [priced, labor0, materials0, equipment0, photos] = await Promise.all([
+        isAdmin ? pricedLines(id) : null,
+        linesOf("ticket_labor"), linesOf("ticket_materials"), linesOf("ticket_equipment"),
         sb.from("ticket_photos").select("*").eq("ticket_id", id).order("created_at"),
       ]);
+      const labor = priced ? { data: priced.labor } : labor0;
+      const materials = priced ? { data: priced.materials } : materials0;
+      const equipment = priced ? { data: priced.equipment } : equipment0;
       const photoRows = (photos.data ?? []) as { id: string; storage_path: string; caption: string }[];
       let urls: (string | null)[] = [];
       if (photoRows.length) {
@@ -167,18 +249,19 @@ export function createSupabaseRepo(sb: SupabaseClient, session: SessionInfo): Re
       };
     },
 
-    async createTicket(input) {
-      const c = session.company;
-      const markups = {
-        labor_markup_pct: c.labor_markup_pct, material_markup_pct: c.material_markup_pct,
-        equipment_markup_pct: c.equipment_markup_pct, material_tax_pct: c.material_tax_pct,
-      };
+    async createTicket(raw) {
+      // Priced here on the server: a foreman's prices come from the price book, never from the form.
+      const [markups, input] = await Promise.all([
+        companyMarkups(),
+        isAdmin ? raw : priceBook().then((b) => applyPriceBook(raw, b, null)),
+      ]);
       const price = priceTicket(input, markups);
+      // Members may create tickets; the database trigger checks the project is this company's.
       for (let attempt = 0; attempt < 3; attempt++) {
         const { data: last } = await sb.from("tickets").select("number").eq("company_id", companyId)
           .order("number", { ascending: false }).limit(1).maybeSingle();
         const number = Math.max(1000, last?.number ?? 0) + 1;
-        const res = await sb.from("tickets").insert({
+        const res = await priv().from("tickets").insert({
           ...header(input), ...markups, company_id: companyId, number,
           total: price.total, needs_pricing: price.needsPricing,
           created_by: session.userId, created_by_name: session.fullName,
@@ -191,11 +274,19 @@ export function createSupabaseRepo(sb: SupabaseClient, session: SessionInfo): Re
       throw new Error("Could not save the ticket. Please try again.");
     },
 
-    async updateTicket(id, input) {
-      const cur = check(await sb.from("tickets").select("labor_markup_pct, material_markup_pct, equipment_markup_pct, material_tax_pct").eq("id", id).single());
+    async updateTicket(id, raw) {
+      const db = priv();
+      const cur = check(await db.from("tickets").select(MARKUP_COLS).eq("id", id).eq("company_id", companyId).single());
+      let input = raw;
+      if (!isAdmin) {
+        const [book, prev] = await Promise.all([priceBook(), pricedLines(id)]);
+        input = applyPriceBook(raw, book, {
+          labor: prev.labor.map((x) => nums<LaborLine>(x)), materials: prev.materials.map((x) => nums<MaterialLine>(x)), equipment: prev.equipment.map((x) => nums<EquipmentLine>(x)),
+        });
+      }
       const price = priceTicket(input, nums(cur));
       await writeLines(id, input);
-      check(await sb.from("tickets").update({ ...header(input), total: price.total, needs_pricing: price.needsPricing }).eq("id", id).eq("company_id", companyId));
+      check(await db.from("tickets").update({ ...header(input), total: price.total, needs_pricing: price.needsPricing }).eq("id", id).eq("company_id", companyId));
     },
 
     async deleteTicket(id) {

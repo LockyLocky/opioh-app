@@ -64,7 +64,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
             </form>
           </>
         )}
-        {t.status !== "draft" && (
+        {admin && t.status !== "draft" && (
           <a href={`/tickets/${t.id}/pdf`} target="_blank" className="btn-secondary">Change order PDF</a>
         )}
         {admin && (t.status === "signed" || t.status === "submitted") && t.project.gc_contact_email && <EmailLink t={t} total={price.total} />}

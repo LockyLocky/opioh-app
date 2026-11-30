@@ -1,10 +1,12 @@
-import { getContext } from "@/lib/db";
+import { getContext, isAdmin } from "@/lib/db";
 import { buildChangeOrderPdf } from "@/lib/pdf";
 import { coNo, ticketNo } from "@/lib/format";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { session, repo } = await getContext();
+  // The change order PDF shows prices, so it's for owners and admins.
+  if (!isAdmin(session)) return new Response("Only owners and admins can open the priced change order.", { status: 403 });
   const t = await repo.getTicket(id);
   if (!t) return new Response("Not found", { status: 404 });
   const bytes = await buildChangeOrderPdf(t, session.company);

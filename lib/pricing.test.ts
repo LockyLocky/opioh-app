@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { priceTicket } from "./pricing.ts";
+import { applyPriceBook, priceTicket } from "./pricing.ts";
 
 const markups = { labor_markup_pct: 15, material_markup_pct: 10, equipment_markup_pct: 10, material_tax_pct: 8.265 };
 
@@ -35,4 +35,34 @@ test("flags lines with no price", () => {
   );
   assert.equal(p.needsPricing, true);
   assert.equal(p.total, 0);
+});
+
+test("foreman lines are priced from the price book, ignoring any prices sent", () => {
+  const book = { labor: [{ id: "L1", reg_rate: 115, ot_rate: 172.5, dt_rate: 230 }], material: [{ id: "M1", unit_cost: 4.25 }], equipment: [{ id: "E1", rate: 85 }] };
+  const input = {
+    labor: [{ labor_rate_id: "L1", description: "Journeyman", workers: 2, reg_hours: 4, ot_hours: 0, dt_hours: 0, reg_rate: 1, ot_rate: 1, dt_rate: 1 }],
+    materials: [
+      { material_id: "M1", description: "Receptacle", quantity: 6, unit: "ea", unit_cost: 0.01 },
+      { material_id: null, description: "Special fitting", quantity: 2, unit: "ea", unit_cost: 0.01 },
+    ],
+    equipment: [{ equipment_id: "E1", description: "Lift", quantity: 3, unit: "hr", rate: 0 }],
+  };
+  const out = applyPriceBook(input, book, null);
+  assert.equal(out.labor[0].reg_rate, 115);
+  assert.equal(out.materials[0].unit_cost, 4.25);
+  assert.equal(out.materials[1].unit_cost, null); // typed in: office prices it
+  assert.equal(out.equipment[0].rate, 85);
+  assert.equal(priceTicket(out, { labor_markup_pct: 0, material_markup_pct: 0, equipment_markup_pct: 0, material_tax_pct: 0 }).needsPricing, true);
+});
+
+test("a foreman's edit keeps prices the office already filled in", () => {
+  const book = { labor: [], material: [], equipment: [] };
+  const existing = {
+    labor: [], equipment: [],
+    materials: [{ material_id: null, description: "Special fitting", quantity: 2, unit: "ea", unit_cost: 31.5 }],
+  };
+  const input = { labor: [], equipment: [], materials: [{ material_id: null, description: "special fitting ", quantity: 3, unit: "ea", unit_cost: null }] };
+  assert.equal(applyPriceBook(input, book, existing).materials[0].unit_cost, 31.5);
+  const other = { ...input, materials: [{ ...input.materials[0], description: "Other part" }] };
+  assert.equal(applyPriceBook(other, book, existing).materials[0].unit_cost, null);
 });
