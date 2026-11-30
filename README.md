@@ -18,6 +18,32 @@ Served at **app.opioh.com**. The marketing site lives in the separate `Opioh-Web
 4. **Tracking board.** Signed → Submitted → Approved → Billed, with the dollars and the days sitting in
    each stage. Cards turn red when they've waited too long (3 days signed, 14 submitted, 30 approved).
 
+### Add-ons
+
+5. **GC follow-up emails.** Change orders sitting with the GC get a polite reminder email on a schedule
+   you set (for example after 7 days, then weekly, up to 3 times), with the PDF linked. You can send one
+   now or pause them on any change order. Every email sent is listed on the change order.
+6. **Export to accounting.** Download approved change orders as a file QuickBooks Online, QuickBooks
+   Desktop (IIF), Sage or Foundation can import, then mark them exported (and billed) in one click.
+   No live connection to your accounting system: you download a file and import it.
+7. **Daily reports.** Foremen log each day's crew and hours, weather, work done, delays, deliveries,
+   visitors and photos from their phone. The office gets a clean PDF per day.
+8. **Pay applications.** Monthly billing laid out like the AIA G702 and G703: schedule of values,
+   work this period, stored materials, retainage, and the amount due. Approved change orders are added
+   to the next pay application automatically and move to Billed when it's sent. A final application
+   releases retainage.
+9. **Job cost vs. budget.** Labor hours from daily reports (at your cost rates) plus the supplier,
+   rental and sub costs you log, against each job's estimate, with a projected final cost.
+10. **Lien waivers and Nevada lien deadlines.** Nevada's four statutory waiver forms (NRS 108.2457), word
+    for word, as PDFs to sign. Sending a pay application drafts the conditional waiver; recording the
+    payment drafts the unconditional one. Track waivers you collect from suppliers and subs too. Each
+    job shows its lien deadlines (notice of right to lien, 15-day notice of intent on residential work,
+    recording a lien, and enforcing it). The deadlines are a reminder tool, not legal advice: check
+    dates with a construction attorney before you rely on them.
+
+Pay applications, job cost, lien waivers, exports and follow-up emails are for owners and office admins
+only. Foremen see daily reports, never dollars.
+
 Roles: **Owner** and **Office admin** see prices, edit the price book and settings, and move change
 orders between stages. **Foremen** log tickets, photos and signatures, and don't see dollars.
 
@@ -103,6 +129,34 @@ The links in these emails go to `app.opioh.com/auth/confirm`, which works even i
 laptop and opens the email on their phone. **Settings → Setup check** in the app (owners only) shows
 whether photo storage and the service key are working.
 
+### 5. Turn on the add-ons (follow-up emails, daily reports, pay apps, job cost, lien waivers)
+
+Do this once, after steps 1 to 4. About 10 minutes.
+
+1. **Supabase → SQL Editor → New query.** Paste the whole of
+   [`supabase/migrations/0002_addons.sql`](supabase/migrations/0002_addons.sql) and click **Run**. It only
+   adds new tables and columns, so your existing tickets are untouched, and it's safe to run again.
+2. **Resend → API Keys → Create API Key.** Name it `Opioh app`, permission **Sending access**, domain
+   **opioh.com**. Copy it. (This is a second key, separate from the one Supabase uses for logins.)
+3. **Make a cron password.** Any long random string works. The easiest way is a password manager's
+   generator (1Password, Bitwarden, Apple Passwords): 32 or more letters and numbers, no spaces. It stops
+   strangers from triggering the follow-up emails.
+4. **Vercel → your project → Settings → Environment Variables.** Add these for Production:
+
+   | Name | Value |
+   | --- | --- |
+   | `RESEND_API_KEY` | the key from step 2 |
+   | `CRON_SECRET` | the password from step 3 |
+   | `EMAIL_FROM_ADDRESS` | optional, defaults to `noreply@opioh.com` |
+
+5. **Vercel → Deployments →** the latest one **→ ⋯ → Redeploy**, so the new values take effect.
+   Vercel reads `vercel.json` and runs the follow-up job every weekday at 15:00 UTC (7 AM Pacific in
+   winter, 8 AM in summer). You can see it under **Settings → Cron Jobs**.
+6. **In the app:** **Settings → Setup check** should show the email key and cron password as working.
+   Then, further up the same **Settings** page, turn on **GC follow-up reminders**, choose the timing,
+   and fill in **GC replies go to** with your office email so GCs' replies come to you. In **Price book**, fill in
+   **Your cost $/hr** for each labor class so job cost has real numbers.
+
 ### Optional: load sample data into Supabase
 
 To show a prospect realistic data on the real site, copy `.env.example` to `.env.local`, fill in the
@@ -112,14 +166,22 @@ three Supabase values, then:
 npm run seed -- demo@opioh.com ChooseAPassword123
 ```
 
-That creates a separate "Sierra Peak Electric" company with that login. It never touches other companies.
+That creates a separate "Sierra Peak Electric" company with that login, including sample daily reports,
+pay applications, budgets and lien waivers. It never touches other companies. Run step 5's SQL first.
 
 ## For developers
 
 - Next.js 16 (App Router, server actions), React 19, Tailwind 4, Supabase (`@supabase/ssr`), `pdf-lib`.
 - `lib/db/repo.ts` is the storage interface. `lib/db/supabase.ts` is the real one, `lib/db/demo.ts` the
   in-memory one. Pages call `getContext()` from `lib/db/index.ts`.
-- Every table has `company_id` and row-level security (`supabase/migrations/0001_init.sql`). The service
+- Every table has `company_id` and row-level security (`supabase/migrations/0001_init.sql`). Add-on
+  tables are in `0002_addons.sql`: dollar tables are admin-only, and triggers reject a row that points at
+  another company's ticket, project or pay app. The add-on tables go through the generic
+  `list/get/insert/update/remove` calls on the `Repo`; numeric column names must be listed in `NUM` in
+  `lib/db/supabase.ts`.
+- Pure, tested logic: `lib/reminders.ts`, `lib/export.ts`, `lib/payapp.ts`, `lib/jobcost.ts`, `lib/lien.ts`.
+- `lib/lien-forms.ts` holds the statutory waiver text. Don't edit it unless the Legislature amends NRS 108.2457.
+- The follow-up job is `app/api/cron/reminders/route.ts`, called by Vercel Cron with `CRON_SECRET`. The service
   key is only used to add team members (after an admin check) and by the seed script.
 - Pricing is a pure function in `lib/pricing.ts` with tests: `npm test`.
 - Checks: `npm run typecheck`, `npm run lint`, `npm run build`.
@@ -127,9 +189,13 @@ That creates a separate "Sierra Peak Electric" company with that login. It never
 
 ## Not in this first version (on purpose)
 
-- Accounting integrations (QuickBooks, Sage, Foundation). Add when pilots ask.
+- Live accounting integrations. Exports are files you import; a live QuickBooks connection can come later.
 - Rolling several tickets into one change order. Today one signed ticket = one change order.
-- Emailing the change order from the app. The "Email GC" button opens your own email with the text
-  filled in; attach the PDF.
+- Emailing the first copy of a change order from the app. The "Email GC" button opens your own email with
+  the text filled in; attach the PDF. (Follow-up reminders are sent by the app.)
+- Sending pay applications or lien waivers from the app, or e-signatures on them. Download the PDF, sign,
+  and send as usual.
+- Notice of right to lien and notice of lien documents. The app tracks their deadlines; have them
+  prepared and served or recorded as usual.
 - GC approval inside the app. The office marks it approved when the signed change order comes back.
 - Offline mode for job sites with no signal.
