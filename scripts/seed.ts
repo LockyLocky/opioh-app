@@ -68,6 +68,7 @@ for (const t of s.tickets) {
     status: t.status, ...markups, total: price.total, needs_pricing: price.needsPricing,
     gc_signer_name: t.gc_signer_name, gc_signature: t.gc_signer_name ? DEMO_SIGNATURE : null,
     signed_at: t.signed_at, submitted_at: t.submitted_at, approved_at: t.approved_at, billed_at: t.billed_at,
+    exported_at: t.status === "billed" ? t.billed_at : null,
     created_by: userId, created_by_name: t.created_by_name, created_at: t.created_at,
   }).select("id").single(), "ticket");
   ticketIds.push(row.id);

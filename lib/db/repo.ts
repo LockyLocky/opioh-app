@@ -42,6 +42,7 @@ export interface Repo {
   updateMemberRole(userId: string, role: Role): Promise<void>;
 
   setRemindersPaused(ticketId: string, paused: boolean): Promise<void>;
+  setExported(ticketIds: string[], at: string | null): Promise<void>;
 
   // Generic access to the add-on tables, always limited to this company.
   // orderBy is a column name, with a leading "-" for newest/largest first.

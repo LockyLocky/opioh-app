@@ -22,6 +22,11 @@ export type Company = {
   reminder_repeat_days: number; // days between follow-ups
   reminder_max: number; // stop after this many
   reminder_reply_to: string; // replies go here; blank = the owner's email
+  // Accounting export
+  acct_ar_account: string;
+  acct_income_account: string;
+  acct_item_name: string;
+  acct_terms_days: number;
 };
 
 export type LaborRate = {
@@ -127,6 +132,7 @@ export type TicketSummary = {
   billed_at: string | null;
   created_by_name: string;
   reminders_paused: boolean;
+  exported_at: string | null; // sent to accounting
 };
 
 export type Photo = { id: string; url: string; caption: string };

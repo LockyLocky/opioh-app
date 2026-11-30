@@ -138,6 +138,10 @@ export function buildSeedData(now = new Date()): SeedData {
       reminder_repeat_days: 7,
       reminder_max: 3,
       reminder_reply_to: "",
+      acct_ar_account: "Accounts Receivable",
+      acct_income_account: "Construction Income",
+      acct_item_name: "Change Order",
+      acct_terms_days: 30,
     },
     laborRates, materials, equipment, projects, tickets,
   };

@@ -63,7 +63,7 @@ export function createSupabaseRepo(sb: SupabaseClient, session: SessionInfo): Re
   const companyId = session.company.id;
 
   const summaryCols =
-    "id, number, co_number, project_id, work_date, title, status, total, needs_pricing, created_at, signed_at, submitted_at, approved_at, billed_at, created_by_name, reminders_paused, projects(name, gc_name)";
+    "id, number, co_number, project_id, work_date, title, status, total, needs_pricing, created_at, signed_at, submitted_at, approved_at, billed_at, created_by_name, reminders_paused, exported_at, projects(name, gc_name)";
   const toSummary = (r: Record<string, unknown>): TicketSummary => {
     const p = r.projects as { name: string; gc_name: string } | null;
     const { projects: _p, ...rest } = r;
@@ -255,6 +255,10 @@ export function createSupabaseRepo(sb: SupabaseClient, session: SessionInfo): Re
 
     async setRemindersPaused(ticketId, paused) {
       check(await sb.from("tickets").update({ reminders_paused: paused }).eq("id", ticketId).eq("company_id", companyId));
+    },
+
+    async setExported(ticketIds, at) {
+      if (ticketIds.length) check(await sb.from("tickets").update({ exported_at: at }).in("id", ticketIds).eq("company_id", companyId));
     },
 
     async list<T extends Row>(table: TableName, where: Where = {}, orderBy?: string) {

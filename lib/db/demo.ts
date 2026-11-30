@@ -51,6 +51,8 @@ function build(): Store {
       ...t, ...lines, ...markups, id: id(), project_id: ref(t.project_id)!,
       total: p.total, needs_pricing: p.needsPricing,
       gc_signature: t.gc_signer_name ? DEMO_SIGNATURE : null, photos: [], reminders_paused: false,
+      // The two oldest billed change orders already went to QuickBooks.
+      exported_at: t.status === "billed" ? t.billed_at : null,
     };
   });
   // Add-on tables (reminders, daily reports, pay apps...). Seed rows point at
@@ -146,7 +148,7 @@ export function createDemoRepo(): Repo {
       const number = Math.max(1000, ...s.tickets.map((t) => t.number)) + 1;
       const t: StoredTicket = {
         ...input, ...markupsOf(s.company), id: id(), number, co_number: null, status: "draft",
-        total: 0, needs_pricing: false, created_at: new Date().toISOString(), created_by_name: DEMO_USER.fullName, reminders_paused: false,
+        total: 0, needs_pricing: false, created_at: new Date().toISOString(), created_by_name: DEMO_USER.fullName, reminders_paused: false, exported_at: null,
         signed_at: null, submitted_at: null, approved_at: null, billed_at: null,
         gc_signer_name: null, gc_signature: null, photos: [],
       };
@@ -200,6 +202,7 @@ export function createDemoRepo(): Repo {
     },
 
     async setRemindersPaused(tid, paused) { find(tid).reminders_paused = paused; },
+    async setExported(ids, at) { for (const t of s.tickets) if (ids.includes(t.id)) t.exported_at = at; },
 
     async list<T extends Row>(table: TableName, where: Where = {}, orderBy?: string) {
       const rows = s.tables[table].filter((r) => matches(r, where)).map((r) => ({ ...r }) as T);

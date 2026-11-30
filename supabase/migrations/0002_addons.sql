@@ -66,3 +66,13 @@ create table if not exists public.ticket_reminders (
 create index if not exists ticket_reminders_ticket on public.ticket_reminders (ticket_id);
 select public.add_admin_policies('ticket_reminders');
 select public.check_ref('ticket_reminders', 'tickets', 'ticket_id');
+
+-- ================= 2. Accounting export =================
+
+alter table public.companies
+  add column if not exists acct_ar_account text not null default 'Accounts Receivable',
+  add column if not exists acct_income_account text not null default 'Construction Income',
+  add column if not exists acct_item_name text not null default 'Change Order',
+  add column if not exists acct_terms_days integer not null default 30;
+
+alter table public.tickets add column if not exists exported_at timestamptz;
