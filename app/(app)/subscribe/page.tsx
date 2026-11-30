@@ -96,7 +96,7 @@ export default async function SubscribePage({ searchParams }: { searchParams: Pr
             </h2>
             <p className="mt-1 text-sm text-muted">
               {session.access === "preview"
-                ? "Right now you're looking around Sierra Peak Electric, a sample company. Subscribe and you get your own blank company, with a getting started checklist that walks you through setup."
+                ? "Right now you're looking around Copperhawk Electric, a sample company. Subscribe and you get your own blank company, with a getting started checklist that walks you through setup."
                 : "Your data is safe and still here. Restart to make changes and send GC follow-ups again."}
             </p>
           </div>

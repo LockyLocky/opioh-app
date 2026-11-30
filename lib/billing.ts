@@ -2,7 +2,7 @@
 //
 // - "full": a paying (or complimentary) company works on its own data.
 // - "preview": signed up but never paid. They look around the sample company
-//   (Sierra Peak Electric) and can't change anything.
+//   (Copperhawk Electric) and can't change anything.
 // - "lapsed": they paid once and the subscription ended. Their own data stays
 //   visible, read-only, until they restart.
 

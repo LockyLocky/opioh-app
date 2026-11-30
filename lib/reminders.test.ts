@@ -35,8 +35,8 @@ test("never two in one day", () => {
 
 test("email names the change order, amount and days waiting", () => {
   const e = buildReminderEmail(
-    { number: 1005, co_number: 5, title: "Fire caulk <penetrations>", work_date: "2026-11-04", submitted_at: daysAgo(24), total: 1873.5, gc_reference: "", project: { name: "Midtown Lofts", number: "24-131", gc_contact_name: "Priya Shah" } },
-    { name: "Sierra Peak Electric", phone: "(775) 555-0142" }, 1, now);
+    { number: 1005, co_number: 5, title: "Fire caulk <penetrations>", work_date: "2026-11-04", submitted_at: daysAgo(24), total: 1873.5, gc_reference: "", project: { name: "Larkspur Lofts", number: "24-131", gc_contact_name: "Priya Shah" } },
+    { name: "Copperhawk Electric", phone: "(775) 555-0142" }, 1, now);
   assert.match(e.subject, /^Following up: CO-005/);
   assert.match(e.text, /Hi Priya/);
   assert.match(e.text, /\$1,873\.50/);

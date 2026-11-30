@@ -50,7 +50,7 @@ orders between stages. **Foremen** log tickets, photos and signatures, and don't
 ## Try it with no setup (demo mode)
 
 If Supabase isn't configured, the app runs in **demo mode**: no login, a sample company
-(Sierra Peak Electric, Reno) with 11 tickets across every stage, kept in memory. Changes reset
+(Copperhawk Electric, Reno) with 11 tickets across every stage, kept in memory. Changes reset
 from time to time. Good for a look around or a quick Vercel preview; not for real data.
 
 ```bash
@@ -163,7 +163,7 @@ Do this once, after steps 1 to 4. About 10 minutes.
 
 ### 6. Subscriptions (Stripe)
 
-New sign-ups look around a sample company (Sierra Peak Electric) and can't change anything. Once they pay
+New sign-ups look around a sample company (Copperhawk Electric) and can't change anything. Once they pay
 through Stripe, they get their own blank company and a **Getting started** checklist. Until the Stripe
 values below are in Vercel there's no paywall, so deploying this changes nothing by itself.
 
@@ -199,7 +199,7 @@ three Supabase values, then:
 npm run seed -- demo@opioh.com ChooseAPassword123
 ```
 
-That creates a separate "Sierra Peak Electric" company with that login, including sample daily reports,
+That creates a separate "Copperhawk Electric" company with that login, including sample daily reports,
 pay applications, budgets and lien waivers. It never touches other companies. Run step 5's SQL first.
 
 ## For developers
